@@ -287,7 +287,7 @@ public static class Snapshot
                 Units = [.. "ABCD".Select((letter, u) => one with
                 {
                     Title = $"AMS 2 Pro {letter}",
-                    Spools = [.. one.Spools.Select((sp, i) => sp with { Remain = $"{100 - 7 * (4 * u + i)}%", Fraction = 1 - 0.07 * (4 * u + i) })],
+                    Spools = [.. one.Spools.Select((sp, i) => sp with { Remain = $"{100 - 6 * (4 * u + i)}%", Fraction = 1 - 0.06 * (4 * u + i), Active = u == 0 && sp.Active })],
                 })],
             }, first.Art));
         }
