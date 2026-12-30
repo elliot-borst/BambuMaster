@@ -715,7 +715,7 @@ public static class Snapshot
                         var x = label + (t * sizes.Length + z) * cell;
                         dc.DrawRectangle(new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)), null,
                             new Rect(x, y, cell - 6, cell - 6));
-                        var glyph = TrayGlyph.Render(looks[r].Look, sizes[z], light);
+                        var glyph = TrayGlyph.Render(looks[r].Look, sizes[z]);
                         var image = new ImageDrawing(glyph, new Rect(x + 4, y + 4, sizes[z] * zoom, sizes[z] * zoom));
                         var group = new DrawingGroup();
                         RenderOptions.SetBitmapScalingMode(group, BitmapScalingMode.NearestNeighbor);

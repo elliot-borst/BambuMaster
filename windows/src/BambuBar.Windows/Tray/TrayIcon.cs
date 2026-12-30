@@ -179,14 +179,13 @@ public sealed partial class TrayIcon : IDisposable
         if (_disposed) return;
         var session = _store.MenuBarSession;
         var look = TrayGlyph.For(session, _store.IsConfigured, ShowPercent);
-        var light = TaskbarIsLight();
         var pixels = Forms.SystemInformation.SmallIconSize.Width;
         var tooltip = Text(session);
-        var key = $"{look}|{light}|{pixels}|{tooltip}";
+        var key = $"{look}|{pixels}|{tooltip}";
         if (key == _lastKey) return;
         _lastKey = key;
         var previous = _current;
-        _current = ToIcon(TrayGlyph.Render(look, pixels, light));
+        _current = ToIcon(TrayGlyph.Render(look, pixels));
         _icon.Icon = _current;
         _icon.Text = tooltip;
         previous?.Dispose();
@@ -205,7 +204,7 @@ public sealed partial class TrayIcon : IDisposable
     /// <summary>"P2S Workshop · 64% · 1h 02m · done 14:32", or the link state.</summary>
     public static string Tooltip(PrinterSession? session)
     {
-        if (session is null) return "Bambu Bar · " + Loc.T("No printer set up");
+        if (session is null) return "BambuMaster · " + Loc.T("No printer set up");
         if (session.Status is not { } s || !session.IsOnline) return $"{session.Config.Name} · {session.LinkSummary}";
         var parts = new List<string> { session.Config.Name };
         if (s.State.IsActive())
