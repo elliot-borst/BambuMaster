@@ -474,7 +474,7 @@ public sealed class WidgetCard : FrameworkElement
         return used;
     }
 
-    private const double LargeHeight = 470;
+    private const double LargeHeight = 498;
 
     private void DrawLarge(DrawingContext dc, Model m)
     {
@@ -552,7 +552,7 @@ public sealed class WidgetCard : FrameworkElement
     /// (unitGrid).</summary>
     private void DrawUnits(DrawingContext dc, Model m, double top, double limit)
     {
-        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, slotH = 29, unitH = 19 + 3 * slotH + 26;
+        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, slotH = 29, unitH = 33 + 3 * slotH + 26;
         var rows = (Math.Min(4, m.S.Units.Count) + 1) / 2;
         var pad = Math.Max(4, (limit - top - rows * unitH) / (rows + 1));
         var slot = 0;
@@ -561,12 +561,20 @@ public sealed class WidgetCard : FrameworkElement
             var unit = m.S.Units[u];
             var ux = P + u % 2 * (unitW + gap);
             var uy = top + pad + u / 2 * (unitH + pad);
-            var hw = DrawUnitStatus(dc, unit.Humidity, unit.Drying, ux + unitW, uy);
-            if (hw > 0) hw += 6;
-            // "AMS 2 Pro A" doesn't fit beside both the drying time and the humidity: "AMS A".
-            var title = unit is { Drying: not null, Humidity: not null }
-                ? System.Text.RegularExpressions.Regex.Replace(unit.Title, "^AMS .* ([A-Z])$", "AMS $1") : unit.Title;
-            var y1 = uy + Text(dc, title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 6;
+            // "AMS 2 Pro" and "Humidity 31%" over "Unit A" and "Drying Off", or in orange with a sun "Drying 3h 20m".
+            double right = ux + unitW, hw = 0, dw = 0, y2 = uy + 14;
+            if (unit.HumidityLine is { } humidity)
+                hw = Text(dc, humidity, St.UnitMat, right, uy, new() { Align = TextAlignment.Right }).Width + 6;
+            Text(dc, unit.Kind ?? unit.Title, St.UnitMat, ux, uy, new() { W = unitW - hw });
+            if (unit.DryingLine is { } drying)
+            {
+                var on = unit.Drying is not null;
+                var (h, w, _) = Text(dc, drying, St.UnitMat, right, y2, new() { Align = TextAlignment.Right, Color = on ? DryingColor : null });
+                if (on) Icon(dc, "sun", right - w - 15, y2 + (h - 12) / 2, 12, DryingColor);
+                dw = w + (on ? 15 : 0) + 6;
+            }
+            if (unit.Name is { Length: > 0 } name) Text(dc, name, St.UnitMat, ux, y2, new() { W = unitW - dw });
+            var y1 = uy + 33;
             var spools = unit.Spools.Take(8).ToList();
             // Four slots fill the unit with two lines each; a rack's seven get one line.
             var rowH = 4 * slotH / Math.Max(spools.Count, 4);

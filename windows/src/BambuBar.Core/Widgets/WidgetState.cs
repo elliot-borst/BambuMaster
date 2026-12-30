@@ -100,6 +100,14 @@ public sealed record WidgetState
     {
         /// <summary>The printer's id for the unit, which a drag on the widget sends back (<c>--ams-order</c>).</summary>
         public int? Id { get; init; }
+        /// <summary>"AMS 2 Pro".</summary>
+        public string? Kind { get; init; }
+        /// <summary>"Unit A"; null for the kinds that come alone.</summary>
+        public string? Name { get; init; }
+        /// <summary>"Humidity 31%", when the unit measures it.</summary>
+        public string? HumidityLine { get; init; }
+        /// <summary>"Drying Off" or "Drying 3h 20m"; null for the kinds that can't dry.</summary>
+        public string? DryingLine { get; init; }
         /// <summary>Time left while the unit dries its filament ("3h 20m"), else null.</summary>
         public string? Drying { get; init; }
     }
@@ -314,7 +322,13 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             }).ToList())
             {
                 Id = u.Id,
+                Kind = u.Kind.Title(),
+                Name = u.Title[u.Kind.Title().Length..].Trim() is { Length: > 0 } letter ? $"Unit {letter}" : null,
                 Drying = u.DryingMinutesLeft > 0 ? Format.Duration(u.DryingMinutesLeft) : null,
+                // The owner's wording, not in the catalog.
+                HumidityLine = u.Humidity is { } percent ? $"Humidity {percent}%" : null,
+                DryingLine = u.DryingMinutesLeft > 0 ? $"Drying {Format.Duration(u.DryingMinutesLeft)}"
+                    : u.Kind is AmsKind.Ams or AmsKind.Lite ? null : "Drying Off",
             }).ToList();
 
         var active = status?.ActiveSpool;
