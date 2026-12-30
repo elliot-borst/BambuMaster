@@ -13,7 +13,7 @@ public class ViewportTests
     public async Task CloseViewportsDetachesLiveSurfacesBeforeTheDeviceIsReleased()
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var mode = Environment.GetEnvironmentVariable("BAMBUBAR_3D");
+        string? skip = null;
         var thread = new Thread(() =>
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
@@ -22,7 +22,8 @@ public class ViewportTests
                 var window = new Window { Width = 380, Height = 320, ShowActivated = false };
                 try
                 {
-                    Environment.SetEnvironmentVariable("BAMBUBAR_3D", "warp");
+                    // The app's own choice (the graphics card, else WARP), unless BAMBUBAR_3D is set. Forcing WARP on a PC
+                    // with a graphics card makes Helix recreate its device forever (#4): WPF's D3D9 surface is on the card.
                     var views = new StackPanel { Orientation = Orientation.Horizontal };
                     window.Content = views;
                     for (int i = 0; i < 2; i++)
@@ -33,6 +34,8 @@ public class ViewportTests
                     }
                     window.Show();
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    // Off when WPF draws in software (over SSH, Remote Desktop): nothing to test there.
+                    if (Renderer3D.OffReason is { } off) { skip = off; done.TrySetResult(); return; }
                     Assert.True(PrinterModelView.HasLiveViewports, Renderer3D.Status);
                     PrinterModelView.CloseViewports();
                     Assert.False(PrinterModelView.HasLiveViewports);
@@ -43,7 +46,6 @@ public class ViewportTests
                 catch (Exception e) { done.TrySetException(e); }
                 finally
                 {
-                    Environment.SetEnvironmentVariable("BAMBUBAR_3D", mode);
                     window.Close();
                     dispatcher.InvokeShutdown();
                 }
@@ -53,5 +55,6 @@ public class ViewportTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         await done.Task.WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
+        if (skip is not null) Assert.Skip($"3D is off: {skip}");
     }
 }
