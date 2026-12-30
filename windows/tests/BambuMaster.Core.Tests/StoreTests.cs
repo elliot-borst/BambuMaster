@@ -642,6 +642,31 @@ public sealed class StoreTests : IDisposable
         On(() => session.ShowStatus(WithIssue(boundaryIssue)));
         Assert.Equal(5, _recorder.Posts.Count);
     }
+
+    /// <summary>DesignMaster's messages: a toast leaves by itself, but not while the pointer or the focus holds it; an
+    /// error is a note that stays until it's closed.</summary>
+    [Fact]
+    public void ToastsLeaveUnlessHeldAndErrorsStay()
+    {
+        var store = Store();
+        On(() => store.ShowToast("Pausing…"));
+        Thread.Sleep(600);
+        Assert.Null(On(() => store.Toast));
+
+        On(() => { store.ShowToast("Resuming…"); store.HoldToast(true); });
+        Thread.Sleep(600);
+        Assert.Equal("Resuming…", On(() => store.Toast?.Message));
+        On(() => store.HoldToast(false));
+        Thread.Sleep(600);
+        Assert.Null(On(() => store.Toast));
+
+        On(() => store.ShowToast("The printer refused the command.", error: true));
+        Thread.Sleep(600);
+        Assert.True(On(() => store.Toast?.IsError));
+        On(store.CloseToast);
+        Assert.Null(On(() => store.Toast));
+    }
+
 }
 
 public sealed class DemoConnectionScenes : IDisposable
@@ -696,29 +721,4 @@ public sealed class DemoConnectionScenes : IDisposable
         Assert.NotNull(shown.SecondNozzle);
         _context.Send(_ => store.Dispose(), null);
     }
-
-    /// <summary>DesignMaster's messages: a toast leaves by itself, but not while the pointer or the focus holds it; an
-    /// error is a note that stays until it's closed.</summary>
-    [Fact]
-    public void ToastsLeaveUnlessHeldAndErrorsStay()
-    {
-        var store = Store();
-        On(() => store.ShowToast("Pausing…"));
-        Thread.Sleep(600);
-        Assert.Null(On(() => store.Toast));
-
-        On(() => { store.ShowToast("Resuming…"); store.HoldToast(true); });
-        Thread.Sleep(600);
-        Assert.Equal("Resuming…", On(() => store.Toast?.Message));
-        On(() => store.HoldToast(false));
-        Thread.Sleep(600);
-        Assert.Null(On(() => store.Toast));
-
-        On(() => store.ShowToast("The printer refused the command.", error: true));
-        Thread.Sleep(600);
-        Assert.True(On(() => store.Toast?.IsError));
-        On(store.CloseToast);
-        Assert.Null(On(() => store.Toast));
-    }
-
 }
