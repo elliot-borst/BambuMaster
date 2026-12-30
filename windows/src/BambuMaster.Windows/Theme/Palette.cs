@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Media;
 using BambuMaster.Core.Model;
+using D = DesignMaster.DesignColours;
 
 namespace BambuMaster.Theme;
 
@@ -14,7 +15,7 @@ public static class Palette
     /// <summary>Bambu-ish green, a touch brighter so it reads on dark glass (0.13, 0.80, 0.42): the Printing state, and
     /// the brand's colour (the app's mark). Buttons, switches, links and selections use
     /// <see cref="Tint"/>, the app's accent.</summary>
-    public static readonly Color Accent = Color.FromRgb(0x21, 0xCC, 0x6B);
+    public static readonly Color Accent = Rgb(D.Dark.Good);
     /// <summary>(0.00, 0.60, 0.29): the deep green, beside <see cref="Accent"/>.</summary>
     public static readonly Color AccentDeep = Color.FromRgb(0x00, 0x99, 0x4A);
 
@@ -24,9 +25,10 @@ public static class Palette
     /// <summary>The accent's deep shade.</summary>
     public static Color TintDeep => Rgb(AppTheme.Accent.Deep);
     public static readonly Color Preparing = Color.FromRgb(0x5C, 0xA8, 0xFF);
-    public static readonly Color Paused = Color.FromRgb(0xFF, 0xB8, 0x3D);
-    public static readonly Color Failed = Color.FromRgb(0xFF, 0x5C, 0x5C);
-    public static readonly Color Finished = Color.FromRgb(0x6B, 0xDB, 0x9E);
+    public static readonly Color Paused = Rgb(D.Dark.Attention);
+    public static readonly Color Failed = Rgb(D.Dark.Problem);
+    /// <summary>Done: the guide's Good, like Printing (the word tells them apart).</summary>
+    public static readonly Color Finished = Rgb(D.Dark.Good);
     /// <summary>(0.62, 0.66, 0.70): an idle printer, a canceled job.</summary>
     public static readonly Color Idle = Color.FromRgb(0x9E, 0xA8, 0xB3);
     public static readonly Color Nozzle = Color.FromRgb(0xFF, 0x7A, 0x4D);
@@ -70,9 +72,20 @@ public static class Palette
         return 0.299 * ((v >> 16) & 0xFF) / 255 + 0.587 * ((v >> 8) & 0xFF) / 255 + 0.114 * (v & 0xFF) / 255;
     }
 
-    /// <summary>A state colour as text: as is on dark backgrounds, darkened to about 4.5:1 on light ones.</summary>
-    public static Color Ink(Color color, bool dark) =>
-        dark ? color : Color.FromRgb((byte)(color.R * 0.6), (byte)(color.G * 0.6), (byte)(color.B * 0.6));
+    /// <summary>A colour as text: as is on dark backgrounds. On light ones a state colour becomes the guide's light value
+    /// for it, and any other colour is darkened to about 4.5:1.</summary>
+    public static Color Ink(Color color, bool dark)
+    {
+        if (dark) return color;
+        foreach (var (night, day) in LightStates)
+            if (color == Rgb(night)) return Rgb(day);
+        return Color.FromRgb((byte)(color.R * 0.6), (byte)(color.G * 0.6), (byte)(color.B * 0.6));
+    }
+
+    private static readonly (uint Dark, uint Light)[] LightStates =
+    [
+        (D.Dark.Good, D.Light.Good), (D.Dark.Attention, D.Light.Attention), (D.Dark.Warning, D.Light.Warning), (D.Dark.Problem, D.Light.Problem),
+    ];
 
     /// <summary>An opaque colour from <c>0xRRGGBB</c> (Core's <see cref="Core.App.AccentShades"/>).</summary>
     public static Color Rgb(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);

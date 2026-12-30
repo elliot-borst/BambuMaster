@@ -152,7 +152,7 @@ public static class WidgetPalette
     public const string Preparing = "#5CA8FF";
     public const string Paused = "#FFB83D";
     public const string Failed = "#FF5C5C";
-    public const string Finished = "#6BDB9E";
+    public const string Finished = "#21CC6B";   // the guide's Good, as for printing
     public const string Idle = "#9EA8B3";
     public const string Secondary = "#8E8E93";
     public const string Nozzle = "#FF7A4D";

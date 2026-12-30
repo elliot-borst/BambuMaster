@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using D = DesignMaster.DesignColours;
 
 namespace BambuMaster.Theme;
 
@@ -43,8 +44,10 @@ public static class WindowTheme
     /// <summary>One theme's surfaces, as <c>0xRRGGBB</c>.</summary>
     private sealed record Surfaces(uint Background, uint Card, uint Raised, uint Line, uint StrongLine, uint Text, uint Dim, uint Faint, uint Inset);
 
-    private static readonly Surfaces Dark = new(0x0B0E16, 0x141A2B, 0x171D33, 0x232A45, 0x323C5E, 0xE6ECFB, 0x94A0C2, 0x7682A8, 0x0F1322);
-    private static readonly Surfaces Light = new(0xE9EDF7, 0xFFFFFF, 0xF1F4FC, 0xD6DDEE, 0xB9C3DC, 0x141A2B, 0x4A5573, 0x5F6A8A, 0xF4F6FC);
+    private static readonly Surfaces Dark = new(D.Dark.Background, D.Dark.Card, D.Dark.Raised, D.Dark.Line, D.Dark.StrongLine,
+        D.Dark.Text, D.Dark.TextSecondary, D.Dark.TextFaint, D.Dark.Inset);
+    private static readonly Surfaces Light = new(D.Light.Background, D.Light.Card, D.Light.Raised, D.Light.Line, D.Light.StrongLine,
+        D.Light.Text, D.Light.TextSecondary, D.Light.TextFaint, D.Light.Inset);
 
     public static ResourceDictionary Create(ThemeVariant variant)
     {

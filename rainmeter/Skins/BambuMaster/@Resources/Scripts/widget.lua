@@ -33,7 +33,7 @@ BB.STALE_AFTER = 30 * 60
 
 -- The widget palette (WidgetPalette in WidgetState.cs) and the mockup's tokens.
 BB.C = {
-	accent = "21CC6B", preparing = "5CA8FF", paused = "FFB83D", failed = "FF5C5C", finished = "6BDB9E",
+	accent = "21CC6B", preparing = "5CA8FF", paused = "FFB83D", failed = "FF5C5C", finished = "21CC6B",
 	idle = "9EA8B3", secondary = "8E8E93", nozzle = "FF7A4D", bed = "FFB84D", chamber = "8CB3FF",
 	drying = "FF9F0A",
 	text = "F2F2F5FF", sec = "EBEBF59E", tile = "FFFFFF12", track = "FFFFFF1A",
