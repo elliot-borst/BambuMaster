@@ -63,7 +63,7 @@ internal abstract class PanelSection(PanelContext context)
 }
 
 /// <summary>
-/// The tray panel's content: header, then the job and its details for the selected printer, the
+/// The tray panel's content: the selected printer as the Large widget shows it (under a header when there are several), the
 /// list of every printer, the setup prompt or the connection card, then update, toast, support and footer. Watches the
 /// store and redraws at most once per dispatcher turn, and only while it's live (on screen or being snapshotted).
 /// </summary>
@@ -80,20 +80,19 @@ public sealed class PanelView : Border, IDisposable
     private HeaderSection _header = null!;
     private SetupSection _setup = null!;
     private FleetSection _fleet = null!;
-    private JobSection _job = null!;
+    private WidgetSection _widget = null!;
     private IssueSection _issue = null!;
     private CameraSection _camera = null!;
-    private TemperatureSection _temperatures = null!;
     private FanSection _fans = null!;
     private FilamentSection _filament = null!;
     private ControlsSection _controls = null!;
     private ConnectionSection _connection = null!;
     private ToastSection _toast = null!;
     private FooterSection _footer = null!;
+    private Stack _body = null!;
     private bool _pending;
     private bool _live;
     private bool _allowCamera = true;
-    private bool _transparent;
 
     public PanelView(PrinterStore store, AppSettings settings, ThemeVariant variant, bool animate)
     {
@@ -105,7 +104,7 @@ public sealed class PanelView : Border, IDisposable
         SnapsToDevicePixels = true;
         // Display: glyphs snapped to the pixel grid, as Windows' own apps draw small text (Ideal blurs 11–13 px text).
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
-        Variant = variant;
+        Variant = Look(variant);
         Build();
 
         store.PropertyChanged += OnChanged;
@@ -126,11 +125,17 @@ public sealed class PanelView : Border, IDisposable
     /// <summary>Snapshots show all printers (or one) without touching the setting.</summary>
     public bool? ShowsAllOverride { get; set; }
 
-    /// <summary>Over a Windows 11 backdrop the panel draws no background of its own.</summary>
-    public bool TransparentBackground
+    /// <summary>The panel looks like the desktop widgets, so it's dark in either theme; high contrast stays as it is.</summary>
+    public static ThemeVariant Look(ThemeVariant variant) => variant == ThemeVariant.HighContrast ? variant : ThemeVariant.Dark;
+
+    /// <summary>The widgets' card.</summary>
+    public static readonly Brush CardBrush = MakeCardBrush();
+
+    private static LinearGradientBrush MakeCardBrush()
     {
-        get => _transparent;
-        set { _transparent = value; PaintBackground(); }
+        var brush = new LinearGradientBrush(Color.FromRgb(0x14, 0x17, 0x19), Color.FromRgb(0x29, 0x2B, 0x2E), 90);
+        brush.Freeze();
+        return brush;
     }
 
     /// <summary>Whether the camera preview may attach to its feed (false while priming off screen or hidden).</summary>
@@ -144,9 +149,6 @@ public sealed class PanelView : Border, IDisposable
             if (!value) _camera?.Update(false);
         }
     }
-
-    /// <summary>Releases heavy resources held while hidden (the 3D viewport).</summary>
-    public void ReleaseHiddenResources() => _job?.ReleaseViewport();
 
     /// <summary>On screen: follow the store. Off screen the panel sleeps
     public bool IsLive
@@ -188,6 +190,7 @@ public sealed class PanelView : Border, IDisposable
     /// dictionary, radii and accent.</summary>
     public void ApplyTheme(ThemeVariant variant)
     {
+        variant = Look(variant);
         if (AppTheme.Look with { Variant = variant } == _look) return;
         Variant = variant;
         Build();
@@ -202,6 +205,7 @@ public sealed class PanelView : Border, IDisposable
         _look = AppTheme.Look with { Variant = Variant };
         // A rebuild (theme change) retires the old sections' timers.
         if (_header is not null) _header.Dispose();
+        if (_footer is not null) _footer.Dispose();
         if (_issue is not null) _issue.Dispose();
         Theme = ThemeResources.Create(Variant);
         Resources.MergedDictionaries.Clear();
@@ -225,10 +229,9 @@ public sealed class PanelView : Border, IDisposable
         _header = new HeaderSection(_ctx);
         _setup = new SetupSection(_ctx);
         _fleet = new FleetSection(_ctx);
-        _job = new JobSection(_ctx);
+        _widget = new WidgetSection(_ctx);
         _issue = new IssueSection(_ctx);
         _camera = new CameraSection(_ctx);
-        _temperatures = new TemperatureSection(_ctx);
         _fans = new FanSection(_ctx);
         _filament = new FilamentSection(_ctx, maxHeight: 360);
         _controls = new ControlsSection(_ctx);
@@ -237,8 +240,8 @@ public sealed class PanelView : Border, IDisposable
         _footer = new FooterSection(_ctx);
 
         // Header and footer stay put; what's between scrolls when the screen is too short for it all.
-        var body = new Stack { Spacing = Metrics.Gap, Margin = new Thickness(0, Metrics.Gap, 0, 0) };
-        foreach (var section in new PanelSection[] { _setup, _fleet, _job, _issue, _camera, _temperatures, _fans, _filament, _controls, _connection })
+        var body = _body = new Stack { Spacing = Metrics.Gap };
+        foreach (var section in new PanelSection[] { _setup, _fleet, _widget, _issue, _camera, _fans, _filament, _controls, _connection })
             body.Children.Add(section.Root);
         var scroller = new ScrollViewer
         {
@@ -262,17 +265,10 @@ public sealed class PanelView : Border, IDisposable
 
     private void PaintBackground()
     {
-        if (_transparent)
-        {
-            Background = Brushes.Transparent;
-            BorderThickness = new Thickness(0);
-        }
-        else
-        {
-            SetResourceReference(BackgroundProperty, ThemeKeys.PanelBackground);
-            SetResourceReference(BorderBrushProperty, ThemeKeys.PanelStroke);
-            BorderThickness = new Thickness(AppTheme.IsWindows11 ? 0 : 1);
-        }
+        if (Variant == ThemeVariant.HighContrast) SetResourceReference(BackgroundProperty, ThemeKeys.PanelBackground);
+        else Background = CardBrush;
+        SetResourceReference(BorderBrushProperty, ThemeKeys.PanelStroke);
+        BorderThickness = new Thickness(AppTheme.IsWindows11 ? 0 : 1);
     }
 
     /// <summary>Redraws every section from the store's current state.</summary>
@@ -286,16 +282,17 @@ public sealed class PanelView : Border, IDisposable
         var all = ShowsAll && store.HasMultiplePrinters;
         var live = configured && !all && status is not null && current!.IsOnline;
 
-        _header.Update(true);
+        var header = !(live && WidgetSection.ReplacesHeader(store));
+        _header.Update(header);
+        _body.Margin = new Thickness(0, header ? Metrics.Gap : 0, 0, 0);
         _setup.Update(!configured);
         _fleet.Update(configured && all);
-        _job.Update(live);
+        _widget.Update(live);
         _issue.Update(live && status!.MostSevereIssue is { Severity: <= IssueSeverity.Common });
         _camera.Update(live && current!.ShowsCamera);
-        _temperatures.Update(live && _ctx.Setting(AppSettings.Keys.PanelTemperatures, true));
         _fans.Update(live && _ctx.Setting(AppSettings.Keys.PanelFans, false) && FanSection.HasFans(status!));
         _filament.Update(live && _ctx.Setting(AppSettings.Keys.PanelFilament, true)
-            && (status!.Ams.Count > 0 || status.ExternalSpool is { IsLoaded: true }));
+            && !WidgetSection.ShowsFilament(status!) && (status!.Ams.Count > 0 || status.ExternalSpool is { IsLoaded: true }));
         _controls.Update(live && store.ShowPrinterActions && status!.State.IsActive());
         _connection.Update(configured && !all && !live);
         _toast.Update(store.Toast is not null);
@@ -339,6 +336,7 @@ public sealed class PanelView : Border, IDisposable
         foreach (var session in _watched) session.PropertyChanged -= OnChanged;
         _watched.Clear();
         _header.Dispose();
+        _footer.Dispose();
         _issue.Dispose();
         _live = false;
     }

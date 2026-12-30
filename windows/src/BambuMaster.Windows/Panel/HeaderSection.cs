@@ -28,10 +28,7 @@ internal sealed class HeaderSection : PanelSection, IDisposable
     private readonly Ellipse _linkDot;
     private readonly TextBlock _linkLine;
     private readonly ChromeToggle _allToggle;
-    private readonly ChromeButton _refresh;
-    private readonly RotateTransform _spin = new();
-    private readonly DispatcherTimer _spinLimit = new() { Interval = TimeSpan.FromSeconds(4) };
-    private DateTimeOffset? _requestedAt;
+    private readonly PanelButtons _actions;
 
     public HeaderSection(PanelContext ctx) : base(ctx)
     {
@@ -66,52 +63,19 @@ internal sealed class HeaderSection : PanelSection, IDisposable
         _allToggle = new ChromeToggle
         {
             Width = Metrics.HeaderButton, Height = Metrics.HeaderButton, Padding = new Thickness(0), Content = Icons.Glyph(Icons.AllPrinters, 13),
-            CornerRadius = Metrics.Round, Look = Circle,
+            CornerRadius = Metrics.Round, Look = PanelButtons.Circle,
         };
         AutomationProperties.SetName(_allToggle, Loc.T("All Printers"));
         _allToggle.Click += (_, _) => Ctx.SetShowsAll(_allToggle.IsChecked == true);
 
-        var refreshGlyph = Icons.Glyph(Icons.Refresh, 13);
-        refreshGlyph.RenderTransform = _spin;
-        refreshGlyph.RenderTransformOrigin = new Point(0.5, 0.5);
-        _refresh = HeaderButton(refreshGlyph, Loc.T("Refresh"), Loc.T("Ask the printer for a full status report"));
-        _refresh.Click += (_, _) => StartRefresh();
-        _spinLimit.Tick += (_, _) => FinishRefresh();
-
-        var settings = HeaderButton(Icons.Glyph(Icons.Settings, 13), Loc.T("Settings"), Loc.T("Settings"));
-        settings.Click += (_, _) => Ctx.Navigate(PanelDestination.Settings, null);
-
+        _actions = new PanelButtons(ctx);
         var buttons = new Stack { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         buttons.Children.Add(_allToggle);
-        buttons.Children.Add(_refresh);
-        buttons.Children.Add(settings);
-        // Back to the tray, like Esc or a click outside: without it, people looking for a way to close the panel
-        // reach for Quit.
-        if (Ctx.Hide is { } hide)
-        {
-            var hideButton = HeaderButton(Icons.Glyph("\uE921", 12), Loc.T("Hide"), $"{Loc.T("Hide")} (Esc)");
-            hideButton.Click += (_, _) => hide();
-            buttons.Children.Add(hideButton);
-        }
+        buttons.Children.Add(_actions.Root);
         _root.Children.Add(Ui.At(buttons, 1));
     }
 
     public override FrameworkElement Root => _root;
-
-    private static readonly ButtonLook Circle = new(ThemeKeys.ControlFill, ThemeKeys.ControlHover, ThemeKeys.SubtleHover);
-
-    private static ChromeButton HeaderButton(UIElement glyph, string name, string help)
-    {
-        // The HeaderIconStyle: a circle of faint fill around the icon.
-        var button = new ChromeButton
-        {
-            Width = Metrics.HeaderButton, Height = Metrics.HeaderButton, Padding = new Thickness(0), Content = glyph,
-            CornerRadius = Metrics.Round, Look = Circle,
-        };
-        AutomationProperties.SetName(button, name);
-        Ui.Tip(button, help);
-        return button;
-    }
 
     protected override void Fill()
     {
@@ -139,10 +103,7 @@ internal sealed class HeaderSection : PanelSection, IDisposable
         _allToggle.Visibility = Show(multiple);
         _allToggle.IsChecked = all;
         Ui.Tip(_allToggle, all ? Loc.T("Show one printer") : Loc.T("Show all printers"));
-        _refresh.Visibility = Show(configured);
-
-        // A reply after the request ends the spin.
-        if (_requestedAt is { } asked && Store.Current?.LastHeard is { } heard && heard >= asked) FinishRefresh();
+        _actions.Fill();
     }
 
     private static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
@@ -156,32 +117,5 @@ internal sealed class HeaderSection : PanelSection, IDisposable
         MenuPopup.Show(_picker, Ctx.Theme, entries);
     }
 
-    /// <summary>Asks for a full report; the arrow turns until fresh data arrives, or for at most 4 s.</summary>
-    private void StartRefresh()
-    {
-        if (_requestedAt is not null) return;
-        _requestedAt = DateTimeOffset.Now;
-        if (Ctx.Animate)
-            _spin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = RepeatBehavior.Forever });
-        _spinLimit.Start();
-        Store.Refresh();
-    }
-
-    private void FinishRefresh()
-    {
-        _requestedAt = null;
-        _spinLimit.Stop();
-        if (!Ctx.Animate)
-        {
-            // Animations turned off mid-turn: stop where it is.
-            _spin.BeginAnimation(RotateTransform.AngleProperty, null);
-            return;
-        }
-        // Finish the turn instead of snapping back.
-        var angle = _spin.Angle % 360;
-        _spin.BeginAnimation(RotateTransform.AngleProperty, angle < 1 ? null
-            : new DoubleAnimation(angle, 360, TimeSpan.FromSeconds(0.9 * (360 - angle) / 360)) { FillBehavior = FillBehavior.Stop });
-    }
-
-    public void Dispose() => _spinLimit.Stop();
+    public void Dispose() => _actions.Dispose();
 }

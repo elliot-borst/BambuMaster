@@ -120,6 +120,7 @@ public sealed class MainWindow : Window
         Native.SetAttribute(_hwnd, Native.DWMWA_USE_IMMERSIVE_DARK_MODE, variant == ThemeVariant.Dark ? 1 : 0);
         var mica = _chrome && variant != ThemeVariant.HighContrast
             && Native.SetAttribute(_hwnd, Native.DWMWA_SYSTEMBACKDROP_TYPE, DwmsbtMainWindow);
+        if (mica) Native.SetAttribute(_hwnd, Native.DWMWA_CAPTION_COLOR, Native.DWMWA_COLOR_NONE);
         if (mica && HwndSource.FromHwnd(_hwnd)?.CompositionTarget is { } target) target.BackgroundColor = Colors.Transparent;
         if (mica) Background = Brushes.Transparent;
         else SetResourceReference(BackgroundProperty, WindowKeys.WindowBackground);
