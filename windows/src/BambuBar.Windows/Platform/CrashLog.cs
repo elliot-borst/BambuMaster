@@ -6,7 +6,7 @@ using System.Windows.Threading;
 namespace BambuBar.Platform;
 
 /// <summary>
-/// Writes what went wrong to <c>%LOCALAPPDATA%\Bambu Bar\Logs\crash-…txt</c> (the newest ten are kept), so a crash on
+/// Writes what went wrong to <c>%LOCALAPPDATA%\BambuMaster\Logs\crash-…txt</c> (the newest ten are kept), so a crash on
 /// someone's PC comes back with its stack. An exception on the UI thread is logged and the app keeps running and says so
 /// (<see cref="KeptRunning"/>), unless it repeats: then the app ends. While the app is quitting, an exception is logged
 /// and swallowed: the person asked it to go, and a crash dialog on the way out helps nobody.
@@ -14,7 +14,7 @@ namespace BambuBar.Platform;
 public static class CrashLog
 {
     public static string Folder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bambu Bar", "Logs");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMaster", "Logs");
 
     /// <summary>Set when the app starts letting go of everything.</summary>
     public static bool Quitting { get; set; }
@@ -74,7 +74,7 @@ public static class CrashLog
         {
             Directory.CreateDirectory(Folder);
             var text = new StringBuilder()
-                .AppendLine($"Bambu Bar {typeof(CrashLog).Assembly.GetName().Version} · {Environment.OSVersion.VersionString} · " +
+                .AppendLine($"BambuMaster {typeof(CrashLog).Assembly.GetName().Version} · {Environment.OSVersion.VersionString} · " +
                             $"{System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}")
                 .AppendLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} · {where}")
                 .AppendLine(exception?.ToString() ?? "(no exception)")

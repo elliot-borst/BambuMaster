@@ -125,7 +125,7 @@ public static class A11yCheck
                 File.WriteAllText(Path.Combine(folder, "a11y-problems.txt"),
                     problems.Count == 0 ? "No problems.\n" : string.Join("\n", problems) + "\n");
                 File.WriteAllText(Path.Combine(folder, "a11y-report.txt"),
-                    $"Bambu Bar accessibility check ({DateTime.Now:yyyy-MM-dd HH:mm}), {problems.Count} problem(s)\n\n" + _report);
+                    $"BambuMaster accessibility check ({DateTime.Now:yyyy-MM-dd HH:mm}), {problems.Count} problem(s)\n\n" + _report);
                 return problems.Count == 0 ? 0 : 1;
             }
         }

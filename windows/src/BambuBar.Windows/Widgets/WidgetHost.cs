@@ -10,7 +10,7 @@ namespace BambuBar.Widgets;
 
 /// <summary>
 /// Runs the private Rainmeter 5.0 that draws the desktop widgets (ledger D3, D4, P2.6). Lays out
-/// <c>%LOCALAPPDATA%\Bambu Bar\Widgets</c> (our own Rainmeter.ini, the skins copied from the install folder, the
+/// <c>%LOCALAPPDATA%\BambuMaster\Widgets</c> (our own Rainmeter.ini, the skins copied from the install folder, the
 /// state files), starts Rainmeter only while at least one widget exists (§4.14), sends it bangs by WM_COPYDATA to
 /// the window <b>its own process</b> owns (never a Rainmeter the person runs themselves, §4.13), restarts it after a
 /// crash with back-off, and quits it with the app (O5). Lives on the UI thread.
@@ -42,7 +42,7 @@ public sealed partial class WidgetHost : IDisposable
     /// <param name="installFolder">Where the installer put BambuBar.exe, <c>Rainmeter\</c> and <c>Skins\</c>.</param>
     public WidgetHost(string installFolder, string? root = null)
     {
-        _root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bambu Bar", "Widgets");
+        _root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMaster", "Widgets");
         _installedSkins = Path.Combine(installFolder, "Skins", "BambuBar");
         _rainmeterExe = Path.GetFullPath(Path.Combine(installFolder, "Rainmeter", "Rainmeter.exe"));
         _bambuBarExe = Path.Combine(installFolder, "BambuBar.exe");
@@ -216,7 +216,7 @@ public sealed partial class WidgetHost : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(BambuBarSkins, "@Resources"));
         File.WriteAllText(AppIncludePath, FormattableString.Invariant(
-            $"; Written by Bambu Bar.\r\n[Variables]\r\nBambuBarExe={_bambuBarExe}\r\n{TransparencyKey}={BackgroundTransparency}\r\n"),
+            $"; Written by BambuMaster.\r\n[Variables]\r\nBambuBarExe={_bambuBarExe}\r\n{TransparencyKey}={BackgroundTransparency}\r\n"),
             Encoding.Unicode);
         if (File.Exists(IniPath)) return;
         File.WriteAllText(IniPath, string.Join("\r\n",

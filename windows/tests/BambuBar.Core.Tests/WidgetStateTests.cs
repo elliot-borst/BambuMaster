@@ -97,7 +97,7 @@ public sealed class WidgetStateTests : IDisposable
     [Theory]
     [InlineData(PrinterSnapshot.LinkState.Offline, "Offline", "Offline", "Waiting for the printer")]
     [InlineData(PrinterSnapshot.LinkState.Unauthorized, "Access code rejected", "Access code rejected", "Enter the access code again in the app")]
-    [InlineData(PrinterSnapshot.LinkState.Unconfigured, "Set up Bambu Bar", "Set up Bambu Bar", "Open the app to connect your printer")]
+    [InlineData(PrinterSnapshot.LinkState.Unconfigured, "Set up BambuMaster", "Set up BambuMaster", "Open the app to connect your printer")]
     [InlineData(PrinterSnapshot.LinkState.Connecting, "Connecting…", "Connecting…", "Waiting for the printer")]
     public void NotLive(PrinterSnapshot.LinkState link, string caption, string headline, string line)
     {

@@ -39,7 +39,7 @@ public sealed class PanelWindow : Window
     public PanelWindow(PanelView view)
     {
         _view = view;
-        Title = "Bambu Bar";
+        Title = "BambuMaster";
         WindowStyle = WindowStyle.SingleBorderWindow;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;

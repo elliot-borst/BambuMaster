@@ -579,7 +579,7 @@ public static class Snapshot
         {
             WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false,
             WindowStartupLocation = WindowStartupLocation.Manual, Left = -12000, Top = -12000, SizeToContent = SizeToContent.WidthAndHeight,
-            Content = view, Title = "Bambu Bar 3D snapshot",
+            Content = view, Title = "BambuMaster 3D snapshot",
         };
         window.Show();
         try

@@ -29,7 +29,7 @@ public sealed class MainWindow : Window
     public MainWindow(PrinterStore store, AppSettings settings, WindowServices services)
     {
         _settings = settings;
-        Title = "Bambu Bar";
+        Title = "BambuMaster";
         MinWidth = 960;
         MinHeight = 600;
         Width = 1040;

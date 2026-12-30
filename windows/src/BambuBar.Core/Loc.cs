@@ -24,10 +24,14 @@ public static partial class Loc
     /// <summary>A text whose catalog entry has plural forms ("%lld degrees"), filled with <paramref name="count"/> and
     /// any further arguments.</summary>
     public static string P(string key, long count, params object?[] more) =>
-        Apply(PluralLookup?.Invoke(key, count) ?? key, [count, .. more]);
+        Apply(OurName(PluralLookup?.Invoke(key, count) ?? key), [count, .. more]);
 
     /// <summary>A text without arguments. <paramref name="comment"/> documents the key, as in the catalog.</summary>
-    public static string T(string key, string? comment = null) => Lookup?.Invoke(key) ?? key;
+    public static string T(string key, string? comment = null) => OurName(Lookup?.Invoke(key) ?? key);
+
+    /// <summary>The catalog (shared/Localizable.xcstrings) and its keys keep upstream's name, so upstream changes still
+    /// merge; the app shows ours.</summary>
+    private static string OurName(string text) => text.Replace("Bambu Bar", "BambuMaster", StringComparison.Ordinal);
 
     /// <summary>A text with arguments for its <c>%lld</c>, <c>%@</c>, <c>%1$@</c>… placeholders.</summary>
     public static string F(string key, params object?[] args) => Apply(T(key), args);

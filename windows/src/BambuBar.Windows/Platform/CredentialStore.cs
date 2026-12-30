@@ -6,16 +6,16 @@ using BambuBar.Core.App;
 namespace BambuBar.Platform;
 
 /// <summary>
-/// Access codes in Windows Credential Manager, as generic credentials named "Bambu Bar/&lt;serial&gt;" for the current
+/// Access codes in Windows Credential Manager, as generic credentials named "BambuMaster/&lt;serial&gt;" for the current
 /// user (the Mac keeps them in the Keychain). Visible and removable in Control Panel → Credential Manager.
 /// When Credential Manager refuses a code, most often because it is full ("Not enough memory resources are available
 /// to process this command", error 8: other apps' logins fill its per-user space), the code is kept in
-/// <c>%LOCALAPPDATA%\Bambu Bar\access-codes.json</c> instead, encrypted for this Windows user (DPAPI, the protection
+/// <c>%LOCALAPPDATA%\BambuMaster\access-codes.json</c> instead, encrypted for this Windows user (DPAPI, the protection
 /// Credential Manager itself uses). A later save that Credential Manager accepts moves it back there.
 /// </summary>
 public sealed partial class CredentialStore : ISecretStore
 {
-    private const string Prefix = "Bambu Bar/";
+    private const string Prefix = "BambuMaster/";
     private const int CredTypeGeneric = 1;
     private const int CredPersistLocalMachine = 2;
     private const int ErrorNotFound = 1168;
@@ -24,7 +24,7 @@ public sealed partial class CredentialStore : ISecretStore
 
     /// <summary>Where codes go when Credential Manager refuses them (tests point it elsewhere).</summary>
     public string FallbackPath { get; init; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bambu Bar", "access-codes.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMaster", "access-codes.json");
 
     private static string Target(string serial) => Prefix + serial.ToUpperInvariant();
 

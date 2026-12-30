@@ -7,7 +7,7 @@ public static class Registration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string StartupApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    private const string ValueName = "Bambu Bar";
+    private const string ValueName = "BambuMaster";
 
     private static string Exe => Environment.ProcessPath ?? throw new InvalidOperationException("No process path");
 
@@ -43,7 +43,7 @@ public static class Registration
     public static void RegisterUriScheme()
     {
         using var scheme = Registry.CurrentUser.CreateSubKey(@"Software\Classes\bambubar");
-        scheme.SetValue("", "URL:Bambu Bar");
+        scheme.SetValue("", "URL:BambuMaster");
         scheme.SetValue("URL Protocol", "");
         using (var icon = scheme.CreateSubKey("DefaultIcon")) icon.SetValue("", $"\"{Exe}\",0");
         using var command = scheme.CreateSubKey(@"shell\open\command");

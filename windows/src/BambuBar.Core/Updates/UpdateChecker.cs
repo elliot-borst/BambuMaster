@@ -55,7 +55,7 @@ public sealed class UpdateChecker : Observable
     /// <param name="hasAccess">Whether the supporter license is active (<c>license.HasAccess &amp;&amp; license.Record is not null</c>).</param>
     /// <param name="settings">Where the preferences, the last check and the skipped version are kept.</param>
     /// <param name="feed">The appcast and downloads.</param>
-    /// <param name="downloadFolder">Where installers are saved (e.g. %LOCALAPPDATA%\Bambu Bar\Updates).</param>
+    /// <param name="downloadFolder">Where installers are saved (e.g. %LOCALAPPDATA%\BambuMaster\Updates).</param>
     /// <param name="currentVersion">This app's X.Y.Z; <see cref="AppVersion.Marketing"/>.</param>
     /// <param name="platform">This PC's <c>sparkle:os</c>; <see cref="UpdatePlatform.Current"/>.</param>
     /// <param name="osVersion">Compared with items' minimum system version; <see cref="Environment.OSVersion"/>.</param>

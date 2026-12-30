@@ -80,7 +80,7 @@ internal static class Dialogs
         if (owner is { IsLoaded: false }) owner = null;
         var dialog = new Window
         {
-            Title = "Bambu Bar", ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = owner is null,
+            Title = "BambuMaster", ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = owner is null,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner, Owner = owner,
             UseLayoutRounding = true,
         };

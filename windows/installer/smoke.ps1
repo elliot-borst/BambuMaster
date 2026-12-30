@@ -1,17 +1,17 @@
-# Installs Bambu Bar silently on a Windows runner, checks what landed, runs the installed app's --snapshot (FFmpeg,
+# Installs BambuMaster silently on a Windows runner, checks what landed, runs the installed app's --snapshot (FFmpeg,
 # assets and the panels from the install location), uninstalls silently and checks that only the user's data is left.
-#   pwsh windows/installer/smoke.ps1 -Installer build/installer/Bambu-Bar-<ver>-windows-x64.exe -Out build/install-smoke
+#   pwsh windows/installer/smoke.ps1 -Installer build/installer/BambuMaster-<ver>-windows-x64.exe -Out build/install-smoke
 # TODO (P5.1): the silent update path: install over a running copy (started with --background and one widget) and
 # check it is stopped, replaced and started again with --background, with its Rainmeter.
 param([Parameter(Mandatory)] [string] $Installer, [Parameter(Mandatory)] [string] $Out)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
-$app = Join-Path $env:LOCALAPPDATA 'Programs\Bambu Bar'
+$app = Join-Path $env:LOCALAPPDATA 'Programs\BambuMaster'
 $classes = 'HKCU:\Software\Classes'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{4EE34AFD-22B6-4447-84F3-ED113FD0A4F1}_is1'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Bambu Bar.lnk'
-$userData = Join-Path $env:APPDATA 'Bambu Bar'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'BambuMaster.lnk'
+$userData = Join-Path $env:APPDATA 'BambuMaster'
 
 # 1. Install.
 $setup = Start-Process $Installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$(Join-Path $Out 'install.log')" -Wait -PassThru
@@ -22,7 +22,7 @@ $expected = 'BambuBar.exe', 'AppIcon.png', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.t
   'Skins\version.txt', 'Skins\BambuBar\Small\Small.ini', 'Skins\BambuBar\@Resources\Scripts\widget.lua'
 $missing = $expected | Where-Object { -not (Test-Path (Join-Path $app $_)) }
 if ($missing) { throw "Not installed: $($missing -join ', ')" }
-foreach ($key in "$classes\bambubar\shell\open\command", "$classes\AppUserModelId\dev.rolottr.BambuBar", $uninstallKey) {
+foreach ($key in "$classes\bambubar\shell\open\command", "$classes\AppUserModelId\elliot-borst.BambuMaster", $uninstallKey) {
   if (-not (Test-Path $key)) { throw "Missing registry key $key" }
 }
 $command = (Get-ItemProperty "$classes\bambubar\shell\open\command").'(default)'
@@ -42,7 +42,7 @@ foreach ($errors in 'camera-errors.txt', 'panel-errors.txt', 'window-errors.txt'
 
 # 3. What the app adds while it runs (sign-in entry, settings), as if it had: the uninstaller must remove the first and
 #    keep the second.
-Set-ItemProperty $run -Name 'Bambu Bar' -Value "`"$app\BambuBar.exe`" --background"
+Set-ItemProperty $run -Name 'BambuMaster' -Value "`"$app\BambuBar.exe`" --background"
 New-Item -ItemType Directory -Force $userData | Out-Null
 '{}' | Set-Content (Join-Path $userData 'settings.json')
 
@@ -58,8 +58,8 @@ Get-ChildItem $env:TEMP -Filter 'Setup Log*.txt' -ErrorAction SilentlyContinue |
 if (Test-Path $uninstallLog) { Get-Content $uninstallLog | Select-Object -Last 30 } else { 'The uninstaller wrote no log.' }
 $left = @()
 if (Test-Path $app) { $left += "$app ($(@(Get-ChildItem $app -Recurse).Count) entries)" }
-foreach ($key in "$classes\bambubar", "$classes\AppUserModelId\dev.rolottr.BambuBar", $uninstallKey) { if (Test-Path $key) { $left += $key } }
-if ((Get-ItemProperty $run -ErrorAction SilentlyContinue).'Bambu Bar') { $left += "$run\Bambu Bar" }
+foreach ($key in "$classes\bambubar", "$classes\AppUserModelId\elliot-borst.BambuMaster", $uninstallKey) { if (Test-Path $key) { $left += $key } }
+if ((Get-ItemProperty $run -ErrorAction SilentlyContinue).'BambuMaster') { $left += "$run\BambuMaster" }
 if (Test-Path $shortcut) { $left += $shortcut }
 if ($left) { throw "Left after uninstall: $($left -join '; ')" }
 if (-not (Test-Path (Join-Path $userData 'settings.json'))) { throw 'The uninstaller removed the settings' }

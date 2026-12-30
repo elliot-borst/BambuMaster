@@ -13,7 +13,7 @@ namespace BambuBar.Model3D;
 /// drivers); when neither starts, or a view reports that its picture never came or rendering threw, 3D is off for
 /// the rest of the run and every view shows the drawing (Core's PrinterArt) instead. <c>--no-3d</c> or
 /// <c>BAMBUBAR_3D=off</c> turns it off from the start; <c>BAMBUBAR_3D=warp</c> skips the graphics card. Every step is
-/// written to <c>%LOCALAPPDATA%\Bambu Bar\model3d.log</c> (and the debugger's output), so a "no 3D" report can say why.
+/// written to <c>%LOCALAPPDATA%\BambuMaster\model3d.log</c> (and the debugger's output), so a "no 3D" report can say why.
 /// </summary>
 public static class Renderer3D
 {
@@ -74,7 +74,7 @@ public static class Renderer3D
             if (_tried) return _offReason is null ? _effects : null;
             _tried = true;
             var mode = Requested();
-            Write($"Bambu Bar {typeof(Renderer3D).Assembly.GetName().Version} · {Environment.OSVersion.VersionString} · " +
+            Write($"BambuMaster {typeof(Renderer3D).Assembly.GetName().Version} · {Environment.OSVersion.VersionString} · " +
                   $"{System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} · WPF render tier {RenderCapability.Tier >> 16}");
             if (mode == Mode.Off)
             {
@@ -219,7 +219,7 @@ public static class Renderer3D
     private static string? DefaultLogPath()
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return local.Length == 0 ? null : Path.Combine(local, "Bambu Bar", "model3d.log");
+        return local.Length == 0 ? null : Path.Combine(local, "BambuMaster", "model3d.log");
     }
 
     /// <summary>HelixToolkit's logging, warnings and errors only, into <see cref="Write"/>.</summary>

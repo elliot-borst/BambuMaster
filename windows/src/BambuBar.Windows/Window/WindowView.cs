@@ -267,7 +267,7 @@ public sealed class WindowView : Border, IDisposable
             : Icons.Glyph(Icons.Printer, 14, null, Palette.Brush(Palette.Accent));
         RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.HighQuality);
         mark.Margin = new Thickness(14, 0, 9, 0);
-        var name = Ui.Text("Bambu Bar", 12, null, ThemeKeys.TextSecondary);
+        var name = Ui.Text("BambuMaster", 12, null, ThemeKeys.TextSecondary);
         _appName = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, name }, Visibility = _showsAppName ? Visibility.Visible : Visibility.Collapsed };
         grid.Children.Add(Ui.At(_appName, 0));
         _supporter = new Region();
@@ -292,7 +292,7 @@ public sealed class WindowView : Border, IDisposable
             list.Children.Add(item);
         }
         var scroller = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
-        AutomationProperties.SetName(list, "Bambu Bar");
+        AutomationProperties.SetName(list, "BambuMaster");
         var dock = new DockPanel { LastChildFill = true };
         _picker.Host.Margin = new Thickness(12, 0, 12, 8);
         DockPanel.SetDock(_picker.Host, Dock.Top);
