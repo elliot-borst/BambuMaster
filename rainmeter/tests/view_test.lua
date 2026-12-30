@@ -249,10 +249,13 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 	end
 	T.ok(shown(render("idle", "Medium", 0, four), "Swatch1"), "Medium keeps its swatches")
 	local v = render("idle", "Large", 0, function(s) four(s); s.units[2].drying = "11h 59m" end)
-	T.eq(v.out.AmsHum2.Text, "11h 59m", "drying: the time left")
-	T.ok(v.out.AmsHumIcon2.SvgImage:find("sun.svg", 1, true) and v.out.AmsHumIcon2.Attribute:find("FF9F0A", 1, true), "an orange sun")
-	T.eq(v.out.AmsHum3.Text, "23%", "the others keep their humidity")
-	T.ok(v.out.AmsHumIcon3.SvgImage:find("drop.svg", 1, true) and v.out.AmsHum3.FontColor ~= v.out.AmsHum2.FontColor)
+	T.eq(v.out.AmsDry2.Text, "11h 59m", "drying: the time left")
+	T.ok(v.out.AmsDryIcon2.SvgImage:find("sun.svg", 1, true) and v.out.AmsDryIcon2.Attribute:find("FF9F0A", 1, true), "an orange sun")
+	T.eq(v.out.AmsHum2.Text, "22%", "and the humidity")
+	T.ok(tonumber(v.out.AmsDry2.X) < tonumber(v.out.AmsHumIcon2.X), "the time stands before the humidity")
+	T.eq(v.out.AmsTitle2.Text, "AMS B", "a short title makes room")
+	T.eq(v.out.AmsTitle3.Text, "AMS 2 Pro C")
+	T.ok(not shown(v, "AmsDry3") and not shown(v, "AmsDryIcon3"), "only on the unit that dries")
 end)
 
 T.test("Large: 7-slot AMS 3P (P3C) shows all seven spools and hides unused 8-9", function()

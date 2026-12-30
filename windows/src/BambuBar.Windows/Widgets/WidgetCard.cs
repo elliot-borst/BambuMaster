@@ -563,7 +563,10 @@ public sealed class WidgetCard : FrameworkElement
             var uy = top + pad + u / 2 * (unitH + pad);
             var hw = DrawUnitStatus(dc, unit.Humidity, unit.Drying, ux + unitW, uy);
             if (hw > 0) hw += 6;
-            var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 6;
+            // "AMS 2 Pro A" doesn't fit beside both the drying time and the humidity: "AMS A".
+            var title = unit is { Drying: not null, Humidity: not null }
+                ? System.Text.RegularExpressions.Regex.Replace(unit.Title, "^AMS .* ([A-Z])$", "AMS $1") : unit.Title;
+            var y1 = uy + Text(dc, title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 6;
             var spools = unit.Spools.Take(8).ToList();
             // Four slots fill the unit with two lines each; a rack's seven get one line.
             var rowH = 4 * slotH / Math.Max(spools.Count, 4);
@@ -597,16 +600,22 @@ public sealed class WidgetCard : FrameworkElement
         }
     }
 
-    /// <summary>The right end of a unit's title row: its humidity, or while it dries an orange sun and the time left
-    /// (unitStatus). Returns the width used.</summary>
+    /// <summary>The right end of a unit's title row: its humidity and, while it dries, an orange sun and the time left
+    /// before it (unitStatus). Returns the width used.</summary>
     private double DrawUnitStatus(DrawingContext dc, string? humidity, string? drying, double right, double y)
     {
-        if ((drying ?? humidity) is not { } text) return 0;
-        var dry = drying is not null;
-        var (h, w, _) = Text(dc, text, St.AmsHum, right, y, new() { Align = TextAlignment.Right, Color = dry ? DryingColor : null });
-        double size = dry ? 12 : 10;
-        Icon(dc, dry ? "sun" : "drop", right - w - size - 3, y + (h - size) / 2, size, dry ? DryingColor : SecondaryIcon, dry ? 1 : SecondaryAlpha);
-        return w + size + 3;
+        double used = 0;
+        void Part(string glyph, string? text, double size, Color? color)
+        {
+            if (text is null) return;
+            if (used > 0) used += 7;
+            var (h, w, _) = Text(dc, text, St.AmsHum, right - used, y, new() { Align = TextAlignment.Right, Color = color });
+            used += w + size + 3;
+            Icon(dc, glyph, right - used, y + (h - size) / 2, size, color ?? SecondaryIcon, color is null ? SecondaryAlpha : 1);
+        }
+        Part("drop", humidity, 10, null);
+        Part("sun", drying, 12, DryingColor);
+        return used;
     }
 
     /// <summary>One AMS unit: temperature tiles, then the unit with large spools.</summary>

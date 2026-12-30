@@ -1019,16 +1019,20 @@ local function tempStrip(v, m, P, W, y)
 	return y + tileH
 end
 
--- The right end of a unit's title row: its humidity, or while it dries an orange sun and the time left.
--- Returns the text's height and the width used.
+-- The right end of a unit's title row: its humidity and, while it dries, an orange sun and the time left before it.
+-- Returns the width used.
 local function unitStatus(v, id, unit, right, y)
-	local text = unit.drying or unit.humidity
-	if not text then return 0, 0 end
-	local h, w = v:text("AmsHum" .. id, "amsHum", text, right, y, { align = "Right", color = unit.drying and BB.rgba(BB.C.drying, 1) or nil })
-	local size = unit.drying and 12 or 10
-	v:icon("AmsHumIcon" .. id, unit.drying and "sun" or "drop", right - w - size - 3, y + (h - size) / 2, size,
-		unit.drying and BB.C.drying or SEC_HEX, unit.drying and 1 or SEC_A)
-	return h, w + size + 3
+	local used = 0
+	local function part(name, glyph, text, size, color, hex, alpha)
+		if not text then return end
+		if used > 0 then used = used + 7 end
+		local h, w = v:text(name .. id, "amsHum", text, right - used, y, { align = "Right", color = color })
+		used = used + w + size + 3
+		v:icon(name .. "Icon" .. id, glyph, right - used, y + (h - size) / 2, size, hex, alpha)
+	end
+	part("AmsHum", "drop", unit.humidity, 10, nil, SEC_HEX, SEC_A)
+	part("AmsDry", "sun", unit.drying, 12, BB.rgba(BB.C.drying, 1), BB.C.drying, 1)
+	return used
 end
 
 -- Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's name and type, and percent left.
@@ -1052,9 +1056,12 @@ local function unitGrid(v, m, P, W, top, limit)
 			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, UNIT_H + 10, m.drag and
 				(m.drag.over == u and u ~= m.drag.from and "over" or u == m.drag.from and "from") or nil))
 		end
-		local _, hw = unitStatus(v, id, unit, ux + unitW, uy)
+		local hw = unitStatus(v, id, unit, ux + unitW, uy)
 		if hw > 0 then hw = hw + 6 end
-		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 6
+		-- "AMS 2 Pro A" doesn't fit beside both the drying time and the humidity: "AMS A".
+		local title = unit.title or ""
+		if unit.drying and unit.humidity then title = gsub(title, "^AMS .* (%u)$", "AMS %1") end
+		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", title, ux, uy, { w = unitW - hw }) + 6
 		local spools = unit.spools or {}
 		local n = min(8, #spools)
 		-- Four slots fill the unit with two lines each; a rack's seven get one line.
@@ -1215,7 +1222,8 @@ end
 for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarget1", "Tile2", "TileIcon2",
 	"TileLabel2", "TileValue2", "TileTarget2", "Tile3", "TileIcon3", "TileLabel3", "TileValue3", "TileTarget3",
 	"Dash1", "Dash2", "Dash3", "Tile4", "TileLabel4", "TileValue4", "TileTarget4", "Cell1", "Cell2", "Cell3", "Cell4",
-	"AmsTitle", "AmsHumIcon", "AmsHum",
+	"AmsTitle", "AmsHumIcon", "AmsHum", "AmsDryIcon", "AmsDry", "AmsDryIcon2", "AmsDry2", "AmsDryIcon3", "AmsDry3",
+	"AmsDryIcon4", "AmsDry4",
 	"Spool1", "SpoolMat1", "SpoolAmt1", "Spool2", "SpoolMat2", "SpoolAmt2",
 	"Spool3", "SpoolMat3", "SpoolAmt3", "Spool4", "SpoolMat4", "SpoolAmt4",
 	"Spool5", "SpoolMat5", "SpoolAmt5", "Spool6", "SpoolMat6", "SpoolAmt6",
