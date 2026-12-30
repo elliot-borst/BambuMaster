@@ -518,7 +518,6 @@ public sealed class WindowView : Border, IDisposable
         public NavItem(AppPage page)
         {
             _label = Ui.Text(page.Title(), 13);
-            Content = _label;
             if (page == AppPage.Settings)
             {
                 var glyph = Icons.Glyph(page.Glyph(), 13);
@@ -527,6 +526,7 @@ public sealed class WindowView : Border, IDisposable
                 glyph.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = _label });
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, _label } };
             }
+            else Content = _label;
             Height = 32;
             CornerRadius = new CornerRadius(9);
             Padding = new Thickness(16, 0, 16, 1);
