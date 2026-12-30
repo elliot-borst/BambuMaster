@@ -10,10 +10,11 @@ namespace BambuBar.Model3D;
 /// <summary>
 /// Whether this run draws the printer in 3D, and the one Direct3D 11 device (HelixToolkit's effects manager) every
 /// model view shares. Tries the graphics card, then WARP (Direct3D's software rasterizer: VMs, CI runners, broken
-/// drivers); when neither starts, or a view reports that its picture never came or rendering threw, 3D is off for
-/// the rest of the run and every view shows the drawing (Core's PrinterArt) instead. <c>--no-3d</c> or
-/// <c>BAMBUBAR_3D=off</c> turns it off from the start; <c>BAMBUBAR_3D=warp</c> skips the graphics card. Every step is
-/// written to <c>%LOCALAPPDATA%\BambuMaster\model3d.log</c> (and the debugger's output), so a "no 3D" report can say why.
+/// drivers), but WARP only while WPF itself draws in software (#15). When neither starts, or a view reports that its
+/// picture never came or rendering threw, 3D is off for the rest of the run and every view shows the drawing (Core's
+/// PrinterArt) instead. <c>--no-3d</c> or <c>BAMBUBAR_3D=off</c> turns it off from the start; <c>BAMBUBAR_3D=warp</c>
+/// skips the graphics card (so 3D is off where WPF draws on it). Every step is written to
+/// <c>%LOCALAPPDATA%\BambuMaster\model3d.log</c> (and the debugger's output), so a "no 3D" report can say why.
 /// </summary>
 public static class Renderer3D
 {
@@ -92,10 +93,15 @@ public static class Renderer3D
             // Helix's own warnings (a D3D9 interop surface that failed, a lost device) go to the same log.
             HelixToolkit.Logger.LogManager.Factory = new LogFactory();
             if (mode == Mode.Auto) _effects = Create(software: false);
-            _effects ??= Create(software: true);
+            // WARP only while WPF draws in software too. With WPF on the graphics card its D3D9 surface can't take
+            // WARP's texture, and Helix recreates the device until the stack overflows (#15).
+            var softwareWpf = RenderCapability.Tier >> 16 == 0;
+            if (_effects is null && softwareWpf) _effects = Create(software: true);
             if (_effects is null)
             {
-                TurnOff("neither the graphics card nor WARP could start Direct3D 11");
+                TurnOff(softwareWpf ? "neither the graphics card nor WARP could start Direct3D 11"
+                    : mode == Mode.Warp ? "WARP only works while WPF draws in software, and here it draws on the graphics card (BAMBUBAR_3D=warp)"
+                    : "the graphics card couldn't start Direct3D 11 (WARP doesn't work while WPF draws on the graphics card)");
                 return null;
             }
             Status = Describe(_effects);
