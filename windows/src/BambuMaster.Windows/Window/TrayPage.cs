@@ -247,7 +247,7 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
         sections.Children.Add(_footer.Root);
         var panelCard = new Border
         {
-            Width = Metrics.PanelWidth, Padding = new Thickness(Metrics.PanelPadding), CornerRadius = Metrics.Overlay, BorderThickness = new Thickness(1),
+            Width = Metrics.PanelWidth, Padding = new Thickness(Metrics.PanelPadding - 1), CornerRadius = Metrics.Overlay, BorderThickness = new Thickness(1),
             Child = sections,
         };
         panelCard.Resources.MergedDictionaries.Add(theme);
