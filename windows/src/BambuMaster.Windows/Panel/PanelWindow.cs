@@ -27,7 +27,6 @@ public sealed class PanelWindow : Window
     private readonly TranslateTransform _slide = new();
     private readonly DispatcherTimer _idleRelease;
     private nint _hwnd;
-    private bool _backdrop;
     private Native.POINT _anchor;
     private uint _edge = Native.ABE_BOTTOM;
     private DateTime _dismissedAt = DateTime.MinValue;
@@ -85,7 +84,6 @@ public sealed class PanelWindow : Window
         {
             _idleRelease.Stop();
             if (IsVisible || _quitting) return;
-            _view.ReleaseHiddenResources();
             Model3D.Renderer3D.ReleaseIfIdle();
             IdleReleased?.Invoke();
         };
@@ -276,18 +274,10 @@ public sealed class PanelWindow : Window
         var variant = _view.Variant;
         Native.SetAttribute(_hwnd, Native.DWMWA_USE_IMMERSIVE_DARK_MODE, variant == ThemeVariant.Dark ? 1 : 0);
         if (AppTheme.IsWindows11) Native.SetAttribute(_hwnd, Native.DWMWA_WINDOW_CORNER_PREFERENCE, Native.DWMWCP_ROUND);
-        _backdrop = variant != ThemeVariant.HighContrast && AppTheme.HasSystemBackdrop
-            && Native.SetAttribute(_hwnd, Native.DWMWA_SYSTEMBACKDROP_TYPE, Native.DWMSBT_TRANSIENTWINDOW);
-        if (_backdrop)
-        {
-            if (HwndSource.FromHwnd(_hwnd)?.CompositionTarget is { } target) target.BackgroundColor = Colors.Transparent;
-            var margins = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-            try { Native.DwmExtendFrameIntoClientArea(_hwnd, ref margins); }
-            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { _backdrop = false; }
-        }
-        if (_backdrop) Background = Brushes.Transparent;
-        else SetResourceReference(BackgroundProperty, ThemeKeys.PanelBackground);
-        _view.TransparentBackground = _backdrop;
+        // Opaque over DWM's frame, which is only there for the shadow: anything see-through would show the accent colour
+        // Windows paints on title bars.
+        if (variant == ThemeVariant.HighContrast) SetResourceReference(BackgroundProperty, ThemeKeys.PanelBackground);
+        else Background = PanelView.CardBrush;
     }
 
     /// <summary>Swallows moving, sizing, minimizing and maximizing (Alt+Space, Win+arrows): a flyout stays put.</summary>

@@ -103,9 +103,6 @@ internal sealed class JobSection : PanelSection
 
     public override FrameworkElement Root => _root;
 
-    /// <summary>Releases the 3D viewport when the panel has been hidden long enough to go idle.</summary>
-    public void ReleaseViewport() => _model.ReleaseViewport();
-
     /// <summary>The chamber light as a small switch in the corner of the card.</summary>
     private ChromeToggle LightToggle()
     {

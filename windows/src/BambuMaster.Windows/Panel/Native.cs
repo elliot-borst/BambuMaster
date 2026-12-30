@@ -36,9 +36,6 @@ internal static partial class Native
         public nint lParam;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct MARGINS { public int Left, Right, Top, Bottom; }
-
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const uint ABM_GETTASKBARPOS = 5;
     public const uint ABE_LEFT = 0, ABE_TOP = 1, ABE_RIGHT = 2, ABE_BOTTOM = 3;
@@ -51,8 +48,8 @@ internal static partial class Native
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     public const int DWMWCP_ROUND = 2;
-    /// <summary>Acrylic, for transient windows like flyouts (DWMSBT_TRANSIENTWINDOW).</summary>
-    public const int DWMSBT_TRANSIENTWINDOW = 3;
+    /// <summary>The title bar's colour; NONE leaves the backdrop alone where Windows would paint its accent colour.</summary>
+    public const int DWMWA_CAPTION_COLOR = 35, DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
 
     public const int GWL_STYLE = -16;
     public const long WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
@@ -99,9 +96,6 @@ internal static partial class Native
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
-
-    [LibraryImport("dwmapi.dll")]
-    public static partial int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmGetWindowAttribute(nint hwnd, int attribute, out RECT value, int size);

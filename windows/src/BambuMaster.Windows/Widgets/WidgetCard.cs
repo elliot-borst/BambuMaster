@@ -35,6 +35,21 @@ public sealed class WidgetCard : FrameworkElement
     private double _ppd = 1;
     private double _backgroundOpacity = 1;
 
+    /// <summary>The tray panel's version of Large: the same rows with no card behind them (the panel is the card), as
+    /// tall as what's in it, and without the issue (the panel has its own, with buttons).</summary>
+    public static WidgetCard ForPanel() => new(WidgetHost.Size.Large) { _panel = true, Width = PanelWidth, Height = 0 };
+
+    /// <summary>Large's content without its padding.</summary>
+    private const double PanelWidth = 348;
+
+    private bool _panel;
+
+    /// <summary>What the panel's version shows, for screen readers: the text is drawn, not laid out.</summary>
+    private static string Spoken(WidgetState s) => string.Join(". ", new[] { $"{s.Name}: {s.Caption}, {s.Headline}", s.StateLine }
+        .Concat(s.Temps.Select(t => $"{t.Label} {t.Value}"))
+        .Concat(s.Units.SelectMany(u => u.Spools.Select(sp => $"{u.Title} {sp.ColorName} {sp.Type ?? sp.Name} {sp.Grams ?? sp.Remain}")))
+        .Where(t => t.Length > 0));
+
     public WidgetCard(WidgetHost.Size size)
     {
         Size = size;
@@ -67,7 +82,14 @@ public sealed class WidgetCard : FrameworkElement
         _state = state;
         _scene = art is null ? null : art with { ContactShadow = false };
         _now = now;
-        System.Windows.Automation.AutomationProperties.SetName(this, $"{state.Name}: {state.Caption}, {state.Headline}");
+        System.Windows.Automation.AutomationProperties.SetName(this, _panel ? Spoken(state) : $"{state.Name}: {state.Caption}, {state.Headline}");
+        if (_panel)
+        {
+            // A dry run says how tall it is.
+            _ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            using var dry = new DrawingGroup().Open();
+            Height = Math.Ceiling(DrawPanel(dry, new Model(state, now)) - 16);
+        }
         InvalidateVisual();
     }
 
@@ -79,6 +101,16 @@ public sealed class WidgetCard : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         _ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        if (_panel)
+        {
+            if (_state is null) return;
+            // The panel has its theme's background in high contrast; this text is white.
+            if (SystemParameters.HighContrast) dc.DrawRectangle(Brush(Rgb(0x14, 0x17, 0x19)), null, new Rect(-8, -8, ActualWidth + 16, ActualHeight + 16));
+            dc.PushTransform(new TranslateTransform(-16, -16));
+            DrawPanel(dc, new Model(_state, _now));
+            dc.Pop();
+            return;
+        }
         var card = CardSize(Size);
         var outline = new RectangleGeometry(new Rect(card), 14, 14);
         // The card (always dark): the skins' gradient, a white hairline, both lighter on hover.
@@ -508,16 +540,44 @@ public sealed class WidgetCard : FrameworkElement
         }
         else if (m.S.LastJob is { } job)
         {
-            const double fy = bottom - 11.5 * 1.25;
-            footTop = fy;
-            var rw = Text(dc, job.Ago, St.FootRight, P + W, fy, new() { Align = TextAlignment.Right }).Width + 8;
-            Text(dc, job.Name, St.Foot, P + 19, fy, new() { W = W - 19 - rw });
-            var ok = job.Outcome == "finished";
-            Icon(dc, ok ? "okCircle" : "xCircle", P, fy + 0.5, 13, Hex(ok ? WidgetPalette.Finished : WidgetPalette.Failed));
+            footTop = bottom - LastJobHeight;
+            DrawLastJob(dc, job, footTop);
         }
 
         if (m.S.Units.Count > 1) DrawUnits(dc, m, DrawTempStrip(dc, m, rowBottom + 14), footTop);
         else DrawTempsAndUnit(dc, m, rowBottom + 14);
+    }
+
+    private const double LastJobHeight = 11.5 * 1.25;
+
+    private void DrawLastJob(DrawingContext dc, WidgetState.LastJobView job, double y)
+    {
+        const double P = 16, W = 348;
+        var rw = Text(dc, job.Ago, St.FootRight, P + W, y, new() { Align = TextAlignment.Right }).Width + 8;
+        Text(dc, job.Name, St.Foot, P + 19, y, new() { W = W - 19 - rw });
+        var ok = job.Outcome == "finished";
+        Icon(dc, ok ? "okCircle" : "xCircle", P, y + 0.5, 13, Hex(ok ? WidgetPalette.Finished : WidgetPalette.Failed));
+    }
+
+    /// <summary>The tray panel's version: Large's rows from the top down, at their own height. Returns the bottom.</summary>
+    private double DrawPanel(DrawingContext dc, Model m)
+    {
+        const double pad = 16;
+        var y = DrawLargeHeader(dc, m);
+        if (m.S.Temps.Count > 0) y = DrawTempStrip(dc, m, y + 14);
+        if (m.S.Units.Count > 0)
+        {
+            var rows = (Math.Min(4, m.S.Units.Count) + 1) / 2;
+            var limit = y + rows * UnitH + (rows + 1) * pad;
+            DrawUnits(dc, m, y, limit);
+            y = limit - pad;
+        }
+        if (m.S.LastJob is { } job)
+        {
+            DrawLastJob(dc, job, y + 14);
+            y += 14 + LastJobHeight;
+        }
+        return y;
     }
 
     /// <summary>Temperatures in one row (Large with several AMS units): both nozzles, left one first, then the bed and
@@ -547,12 +607,15 @@ public sealed class WidgetCard : FrameworkElement
         return y + tileH;
     }
 
+    /// <summary>A slot's row, and an AMS unit: its two title rows and four slots.</summary>
+    private const double SlotH = 29, UnitH = 33 + 3 * SlotH + 26;
+
     /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's
     /// name and type, and percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly
     /// (unitGrid).</summary>
     private void DrawUnits(DrawingContext dc, Model m, double top, double limit)
     {
-        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, slotH = 29, unitH = 33 + 3 * slotH + 26, labelX = 82;
+        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, slotH = SlotH, unitH = UnitH, labelX = 82;
         var rows = (Math.Min(4, m.S.Units.Count) + 1) / 2;
         var pad = Math.Max(4, (limit - top - rows * unitH) / (rows + 1));
         var slot = 0;

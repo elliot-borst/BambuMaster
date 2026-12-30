@@ -165,14 +165,6 @@ public sealed class PrinterModelView : Grid
                 Platform.CrashLog.Step("releasing a 3D viewport", view.DropViewport);
     }
 
-    /// <summary>Releases the Direct3D viewport while this view is off screen so an idle hidden panel doesn't hold
-    /// GPU render targets; the next time the view comes on screen it shows the drawing immediately and rebuilds 3D.</summary>
-    public void ReleaseViewport()
-    {
-        if (_viewport is null || IsOnScreen) return;
-        DropViewport();
-    }
-
     /// <summary>The 3D model is on screen (not the drawing).</summary>
     public bool IsLive => _ready;
 

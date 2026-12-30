@@ -92,10 +92,10 @@ public static class Ramp
 /// a change of style rebuilds them.</summary>
 public static class Metrics
 {
-    /// <summary>The panel's width.</summary>
-    public const double PanelWidth = 372;
+    /// <summary>The panel's width: the Large widget's.</summary>
+    public const double PanelWidth = 380;
     /// <summary>Around the panel's content.</summary>
-    public const double PanelPadding = 12;
+    public const double PanelPadding = 16;
     /// <summary>Between sections.</summary>
     public const double Gap = 10;
     /// <summary>From the work area's edge (Windows 11 flyouts sit 12 px off the taskbar).</summary>

@@ -115,8 +115,8 @@ internal sealed class TrayPage(WindowContext ctx) : Page(ctx)
             }, out var toggle));
             if (key == AppSettings.Keys.PanelChamber) _chamber = toggle;
         }
-        Toggle(Loc.T("Temperatures"), AppSettings.Keys.PanelTemperatures, true, TrayPreview.Part.Temperatures, on => _chamber.IsEnabled = on);
-        Toggle(Loc.T("Chamber temperature"), AppSettings.Keys.PanelChamber, true, TrayPreview.Part.Temperatures,
+        Toggle(Loc.T("Temperatures"), AppSettings.Keys.PanelTemperatures, true, TrayPreview.Part.Widget, on => _chamber.IsEnabled = on);
+        Toggle(Loc.T("Chamber temperature"), AppSettings.Keys.PanelChamber, true, TrayPreview.Part.Widget,
             lights: on => on && Setting(AppSettings.Keys.PanelTemperatures, true));
         _chamber.IsEnabled = Setting(AppSettings.Keys.PanelTemperatures, true);
         Toggle(Loc.T("Fans"), AppSettings.Keys.PanelFans, false, TrayPreview.Part.Fans);
@@ -185,7 +185,7 @@ internal sealed class TrayPage(WindowContext ctx) : Page(ctx)
 /// </summary>
 internal sealed class TrayPreview : AccessibleCard, IDisposable
 {
-    public enum Part { Icon, Header, Temperatures, Fans, Filament, Actions }
+    public enum Part { Icon, Header, Widget, Fans, Filament, Actions }
 
     public const double PreviewWidth = Metrics.PanelWidth + 2 * Inset;
     private const double Inset = 14;
@@ -194,8 +194,7 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
     private readonly PrinterStore _demo;
     private readonly PanelContext _panel;
     private readonly HeaderSection _header;
-    private readonly JobSection _job;
-    private readonly TemperatureSection _temperatures;
+    private readonly WidgetSection _widget;
     private readonly FanSection _fans;
     private readonly FilamentSection _filament;
     private readonly ControlsSection _controls;
@@ -223,15 +222,16 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
             DemoPrinter = _printer,
         });
         _demo.Start();
+        var variant = PanelView.Look(AppTheme.Current);
+        var theme = ThemeResources.Create(variant);
         // The panel's switches are the real ones; the printer is the demo's.
         _panel = new PanelContext
         {
-            Store = _demo, Settings = ctx.Settings, Theme = ctx.Theme, Dark = ctx.Dark, Animate = ctx.Animate,
+            Store = _demo, Settings = ctx.Settings, Theme = theme, Dark = ThemeResources.IsDark(variant), Animate = ctx.Animate,
             Navigate = (_, _) => { }, Quit = () => { }, ShowsAll = () => false, SetShowsAll = _ => { },
         };
         _header = new HeaderSection(_panel);
-        _job = new JobSection(_panel);
-        _temperatures = new TemperatureSection(_panel);
+        _widget = new WidgetSection(_panel);
         _fans = new FanSection(_panel);
         _filament = new FilamentSection(_panel);
         _controls = new ControlsSection(_panel);
@@ -239,8 +239,8 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
 
         var sections = new Stack { Spacing = Metrics.Gap };
         sections.Children.Add(Wrap(Part.Header, _header.Root));
-        sections.Children.Add(_job.Root);
-        sections.Children.Add(Wrap(Part.Temperatures, _temperatures.Root));
+        // Name, temperatures and filament are all in it.
+        sections.Children.Add(Wrap(Part.Widget, _widget.Root));
         sections.Children.Add(Wrap(Part.Fans, _fans.Root));
         sections.Children.Add(Wrap(Part.Filament, _filament.Root));
         sections.Children.Add(Wrap(Part.Actions, _controls.Root));
@@ -250,7 +250,9 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
             Width = Metrics.PanelWidth, Padding = new Thickness(Metrics.PanelPadding), CornerRadius = Metrics.Overlay, BorderThickness = new Thickness(1),
             Child = sections,
         };
-        panelCard.SetResourceReference(BackgroundProperty, ThemeKeys.PanelBackground);
+        panelCard.Resources.MergedDictionaries.Add(theme);
+        if (variant == ThemeVariant.HighContrast) panelCard.SetResourceReference(BackgroundProperty, ThemeKeys.PanelBackground);
+        else panelCard.Background = PanelView.CardBrush;
         panelCard.SetResourceReference(BorderBrushProperty, ThemeKeys.PanelStroke);
         // The shadow on a layer of its own behind the card: an effect on the card would redraw everything in it, the 3D
         // printer included, through a bitmap every frame (450 ms to open this page on a machine without a graphics card).
@@ -349,11 +351,10 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
         var session = _demo.Current;
         var s = session?.Status;
         var live = session is not null && s is not null;
-        _header.Update(true);
-        _job.Update(live);
-        _temperatures.Update(live && _panel.Setting(AppSettings.Keys.PanelTemperatures, true));
+        _header.Update(!WidgetSection.ReplacesHeader(_demo));
+        _widget.Update(live);
         _fans.Update(live && _panel.Setting(AppSettings.Keys.PanelFans, false) && FanSection.HasFans(s!));
-        _filament.Update(live && _panel.Setting(AppSettings.Keys.PanelFilament, true) && (s!.Ams.Count > 0 || s.ExternalSpool is { IsLoaded: true }));
+        _filament.Update(live && _panel.Setting(AppSettings.Keys.PanelFilament, true) && !WidgetSection.ShowsFilament(s!) && (s!.Ams.Count > 0 || s.ExternalSpool is { IsLoaded: true }));
         _controls.Update(live && _ctx.Store.ShowPrinterActions && s!.State.IsActive());
         _footer.Update(true);
         foreach (var lit in _lit.Values) lit.Visibility = lit.Content.Visibility;
@@ -372,6 +373,8 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
     public void Light(Part part)
     {
         Refresh();
+        // What the widget shows itself lights up with it.
+        if (_lit[part].Visibility != Visibility.Visible) part = Part.Widget;
         if (_lighted is { } previous && previous != part) _lit[previous].Glow(false, _ctx.Animate);
         _lighted = part;
         _lit[part].Glow(true, _ctx.Animate);
@@ -391,6 +394,7 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
         _tick.Stop();
         _dim.Stop();
         _header.Dispose();
+        _footer.Dispose();
         _demo.Dispose();
     }
 
