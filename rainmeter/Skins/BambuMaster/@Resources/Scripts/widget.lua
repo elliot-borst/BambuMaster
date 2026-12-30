@@ -28,7 +28,7 @@ local fmt, gsub, find, sub = string.format, string.gsub, string.find, string.sub
 -- ===================================================================================== constants
 
 BB.MARGIN = 16 -- transparent margin around the card (mockup: Small window 212 x 212)
-BB.SIZES = { Small = { w = 180, h = 180 }, Medium = { w = 380, h = 180 }, Large = { w = 380, h = 498 } }
+BB.SIZES = { Small = { w = 180, h = 180 }, Medium = { w = 380, h = 180 }, Large = { w = 380, h = 534 } }
 BB.STALE_AFTER = 30 * 60
 
 -- The widget palette (WidgetPalette in WidgetState.cs) and the mockup's tokens.
@@ -1002,7 +1002,7 @@ end
 -- Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's name and type, and percent left.
 -- The rows share the height between `top` and `limit` evenly. Cell<n> is the area a unit is dragged by (Press, Over,
 -- Drop below); the state file needs every unit's id for that.
-local SLOT_H = 29
+local SLOT_H = 36
 local UNIT_H = 33 + 3 * SLOT_H + 26
 local LABEL_X = 82 -- where "Humidity" and "Drying" start in a unit
 local function unitGrid(v, m, P, W, top, limit)

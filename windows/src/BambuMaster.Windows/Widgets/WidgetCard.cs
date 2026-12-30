@@ -506,7 +506,7 @@ public sealed class WidgetCard : FrameworkElement
         return used;
     }
 
-    private const double LargeHeight = 498;
+    private const double LargeHeight = 534;
 
     private void DrawLarge(DrawingContext dc, Model m)
     {
@@ -608,7 +608,7 @@ public sealed class WidgetCard : FrameworkElement
     }
 
     /// <summary>A slot's row, and an AMS unit: its two title rows and four slots.</summary>
-    private const double SlotH = 29, UnitH = 33 + 3 * SlotH + 26;
+    private const double SlotH = 36, UnitH = 33 + 3 * SlotH + 26;
 
     /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's
     /// name and type, and percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly
