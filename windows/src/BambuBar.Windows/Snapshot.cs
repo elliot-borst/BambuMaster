@@ -286,14 +286,14 @@ public static class Snapshot
             {
                 Temps =
                 [
-                    new("Right nozzle", "220°", "220°", WidgetPalette.Nozzle, "nozzle") { Side = "right" }, first.State.Temps[1],
+                    new("Right Nozzle", "220°", "220°", WidgetPalette.Nozzle, "nozzle") { Side = "right" }, first.State.Temps[1],
                     new("Chamber", "31°", null, WidgetPalette.Chamber, "chamber"),
-                    new("Left nozzle", "164°", "220°", WidgetPalette.Nozzle, "nozzle") { Side = "left" },
+                    new("Left Nozzle", "164°", "220°", WidgetPalette.Nozzle, "nozzle") { Side = "left" },
                 ],
                 Units = [.. "ABCD".Select((letter, u) => one with
                 {
                     Title = $"AMS 2 Pro {letter}",
-                    Spools = [.. one.Spools.Select((sp, i) => sp with { Type = i == 1 ? "PETG Basic" : "PLA Matte", ColorName = i == 3 ? null : new[] { "Sunflower Yellow", "Mistletoe Green", "Desert Tan" }[i % 3], Remain = $"{100 - 6 * (4 * u + i)}%", Fraction = 1 - 0.06 * (4 * u + i), Active = u == 0 && sp.Active })],
+                    Spools = [.. one.Spools.Select((sp, i) => sp with { Grams = i == 3 ? null : $"≈ {1000 - 60 * (4 * u + i)} g", Type = i == 1 ? "PETG Basic" : "PLA Matte", ColorName = i == 3 ? null : new[] { "Sunflower Yellow", "Mistletoe Green", "Desert Tan" }[i % 3], Remain = $"{100 - 6 * (4 * u + i)}%", Fraction = 1 - 0.06 * (4 * u + i), Active = u == 0 && sp.Active })],
                 })],
             }, first.Art));
         }

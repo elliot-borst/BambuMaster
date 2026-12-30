@@ -89,6 +89,8 @@ public sealed record WidgetState
         public string? Type { get; init; }
         /// <summary>Bambu Lab's name for the colour ("Desert Tan"), when known.</summary>
         public string? ColorName { get; init; }
+        /// <summary>"≈ 790 g": the full spool's weight from its tag times the percentage left; null when either is unknown.</summary>
+        public string? Grams { get; init; }
     }
     public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools)
     {
@@ -273,15 +275,17 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
         {
             static string Deg(double v) => Format.Temperature(v);
             static string? Target(double t) => t > 0 ? Deg(t) : null;
+            // The catalog's English is "Left nozzle"; the owner wants "Left Nozzle" on the tiles.
+            static string Title(string label) => label.Replace(" nozzle", " Nozzle", StringComparison.Ordinal);
             var leftActive = status.LeftNozzleInUse == true;
             string? Side(bool isLeft) => status.SecondNozzle is null ? null : isLeft ? "left" : "right";
-            temps.Add(new(status.ActiveNozzleTitle, Deg(status.ActiveNozzle.Current), Target(status.ActiveNozzle.Target), WidgetPalette.Nozzle, "nozzle") { Side = Side(leftActive) });
+            temps.Add(new(Title(status.ActiveNozzleTitle), Deg(status.ActiveNozzle.Current), Target(status.ActiveNozzle.Target), WidgetPalette.Nozzle, "nozzle") { Side = Side(leftActive) });
             temps.Add(new(Loc.T("Bed"), Deg(status.Bed.Current), Target(status.Bed.Target), WidgetPalette.Bed, "bed"));
             if (status.Chamber is { } chamber)
                 temps.Add(new(Loc.T("Chamber"), Deg(chamber), status.ChamberTarget is { } ct ? Target(ct) : null, WidgetPalette.Chamber, "chamber"));
             // Fourth when there's a chamber: Small and Medium draw three, Large with several AMS units all of them.
             if (status.IdleNozzle is { } other)
-                temps.Add(new(status.IdleNozzleTitle, Deg(other.Current), Target(other.Target), WidgetPalette.Nozzle, "nozzle") { Side = Side(!leftActive) });
+                temps.Add(new(Title(status.IdleNozzleTitle), Deg(other.Current), Target(other.Target), WidgetPalette.Nozzle, "nozzle") { Side = Side(!leftActive) });
             else if (status.Chamber is null && status.PartFan is { } fan)
                 temps.Add(new(Loc.T("Part fan"), $"{fan}%", null, WidgetPalette.Chamber, "fan"));
         }
@@ -298,6 +302,7 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             sp.IsLoaded ? $"{sp.Brand ?? ""} {sp.DisplayName} {sp.ColorName ?? ""} · {sp.RemainDetail}".Trim() : sp.RemainText)
             {
                 Remain = sp.IsLoaded ? sp.RemainText : "",
+                Grams = sp.GramsLeft is { } g ? Format.Grams(g) : null,
                 Type = sp.IsLoaded ? sp.DisplayName : null,
                 ColorName = sp.IsLoaded && sp.ColorName is { Length: > 0 } colorName ? colorName : null,
             }).ToList()) { Id = u.Id }).ToList();

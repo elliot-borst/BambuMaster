@@ -66,30 +66,32 @@ BB.styles = {
 	dialPct = { face = "num", px = 18, weight = 700, lh = 1.1, pct = { px = 9.5, color = "sec" } },
 	name = { face = "text", px = 12, weight = 600, color = "sec", lh = 1.25 },
 	status = { face = "text", px = 11.5, weight = 600, lh = 1.25 },
-	top = { face = "text", px = 14, weight = 600, lh = 1.25 },
+	top = { face = "text", px = 13, weight = 600, lh = 1.25 },
 	headline = { face = "text", px = 16, weight = 600, lh = 1.25 },
 	pct = { face = "num", px = 32, weight = 600, lh = 1.08, pct = { px = 16, color = "sec" } },
-	statSmall = { face = "num", px = 13 * 0.88, weight = 600, lh = 1.25 },
-	stat = { face = "num", px = 13, weight = 600, lh = 1.25 },
+	statSmall = { face = "text", px = 13 * 0.88, weight = 600, lh = 1.25 },
+	-- Large keeps to one font and two sizes: 13 for the job, its stats and the temperatures, 11 for the rest.
+	stat = { face = "text", px = 13, weight = 600, lh = 1.25 },
 	layers = { face = "num", px = 11.5, weight = 600, color = "sec", lh = 1.25 },
 	sline = { face = "num", px = 11.5, weight = 600, lh = 1.25 },
 	slineRight = { face = "num", px = 11.5, weight = 600, color = "sec", lh = 1.25 },
+	line2Large = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.25 },
 	line2 = { face = "text", px = 12, weight = 400, color = "sec", lh = 1.25 },
 	tempInline = { face = "num", px = 11.5, weight = 600, lh = 1.25 },
-	tileLabel = { face = "text", px = 11, weight = 500, color = "sec", lh = 1.25 },
-	tileValue = { face = "num", px = 19, weight = 600, lh = 1.15 },
-	tileTarget = { face = "num", px = 10.5, weight = 600, lh = 1.15 },
-	amsTitle = { face = "text", px = 10.5, weight = 700, case = "Upper", ls = 0.4, color = "sec", lh = 1.25 },
-	amsHum = { face = "text", px = 11, weight = 500, color = "sec", lh = 1.25 },
+	tileLabel = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.25 },
+	tileValue = { face = "text", px = 19, weight = 600, lh = 1.15 },
+	tileTarget = { face = "text", px = 11, weight = 600, lh = 1.15 },
+	amsTitle = { face = "text", px = 11, weight = 600, case = "Upper", ls = 0.4, color = "sec", lh = 1.25 },
+	amsHum = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.25 },
 	spoolMat = { face = "text", px = 11, weight = 600, lh = 1.25 },
-	spoolAmt = { face = "num", px = 10.5, weight = 600, color = "sec", lh = 1.25 },
-	unitMat = { face = "text", px = 9.5, weight = 500, color = "sec", lh = 1.25 },
+	spoolAmt = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.25 },
+	unitMat = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.2 },
 	unitCol = { face = "text", px = 11, weight = 600, lh = 1.2 },
-	unitAmt = { face = "num", px = 11.5, weight = 700, lh = 1.2 },
-	tileSmall = { face = "num", px = 13, weight = 600, lh = 1.2 },
-	foot = { face = "text", px = 11.5, weight = 500, lh = 1.25 },
-	footRight = { face = "text", px = 11.5, weight = 500, color = "sec", lh = 1.25 },
-	info = { face = "text", px = 12, weight = 400, color = "sec", lh = 1.35 },
+	unitAmt = { face = "text", px = 11, weight = 600, lh = 1.2 },
+	tileSmall = { face = "text", px = 13, weight = 600, lh = 1.2 },
+	foot = { face = "text", px = 11, weight = 600, lh = 1.25 },
+	footRight = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.25 },
+	info = { face = "text", px = 11, weight = 600, color = "sec", lh = 1.35 },
 }
 
 -- Glyphs in @Resources\Icons. stroke = the file has a group with id "s" drawn with a stroke.
@@ -966,7 +968,7 @@ local function largeHeader(v, m, P, W, top)
 	if not (m.live and m.active) then
 		local line = m.stateLine or ""
 		if line == "" or line == m.caption or line == m.headline then return y end
-		return y + 2 + v:text("Line2", "line2", m.stateLine or "", P, y + 2, { w = W, lines = 2 })
+		return y + 2 + v:text("Line2", "line2Large", m.stateLine or "", P, y + 2, { w = W, lines = 2 })
 	end
 	y = y + 8
 	y = y + statsLine(v, m, P, W, y) + 7
@@ -995,14 +997,22 @@ local function tempStrip(v, m, P, W, y)
 		local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
 		v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,10 | Fill Color %s | StrokeWidth 0",
 			n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
-		v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 7, y + 6, { w = tileW - 12, fit = 0.8 })
+		local cx = x + tileW / 2
+		v:text("TileLabel" .. i, "tileLabel", t.label or "", cx, y + 6, { w = tileW - 8, fit = 0.8, align = "Center" })
+		-- The value, with its target while it's heating, centred as one.
 		local vy = y + 21
-		local used, w = v:text("TileValue" .. i, "tileSmall", t.value or "", x + 7, vy, {})
+		local used, w = v:text("TileValue" .. i, "tileSmall", t.value or "", 0, vy, { measureOnly = true })
 		local tv, tt = BB.num(t.value), BB.num(t.target)
-		if tv and tt and abs(tv - tt) > 2 then
-			local tu = v:text("TileTarget" .. i, "tileTarget", "→" .. t.target, x + 7 + w + 3, 0, { measureOnly = true })
-			v:text("TileTarget" .. i, "tileTarget", "→" .. t.target, x + 7 + w + 3, vy + used - tu - 1,
-				{ color = BB.rgba(t.color, 1) })
+		local target = tv and tt and abs(tv - tt) > 2 and "→" .. t.target or nil
+		local tu, tw = 0, 0
+		if target then
+			tu, tw = v:text("TileTarget" .. i, "tileTarget", target, 0, 0, { measureOnly = true })
+			tw = tw + 3
+		end
+		local vx = cx - (w + tw) / 2
+		v:text("TileValue" .. i, "tileSmall", t.value or "", vx, vy, {})
+		if target then
+			v:text("TileTarget" .. i, "tileTarget", target, vx + w + 3, vy + used - tu - 1, { color = BB.rgba(t.color, 1) })
 		end
 	end
 	return y + tileH
@@ -1049,22 +1059,27 @@ local function unitGrid(v, m, P, W, top, limit)
 			local o = BB.spoolOptions(sp, d, m.active and sp.active)
 			o.ToolTipText = BB.esc(sp.tooltip or "")
 			v:shape("Spool" .. slot, ux, mid - d / 2, o)
-			local pw = 0
+			-- What's left: the grams over the percentage, or the percentage alone when the weight isn't known.
+			local lineH, pw, pw2 = 11 * 1.2, 0, 0
+			local grams = rowH >= SLOT_H and sp.grams or nil
 			if (sp.remain or "") ~= "" then
-				local used, w = v:text("SpoolAmt" .. slot, "unitAmt", sp.remain, ux + unitW, 0, { measureOnly = true })
-				v:text("SpoolAmt" .. slot, "unitAmt", sp.remain, ux + unitW, mid - used / 2, { align = "Right" })
+				local _, w = v:text("SpoolAmt" .. slot, "unitAmt", grams or sp.remain, ux + unitW, mid - (grams and lineH or lineH / 2), { align = "Right" })
 				pw = w + 4
+				if grams then
+					_, w = v:text("SpoolPct" .. slot, "unitMat", sp.remain, ux + unitW, mid, { align = "Right" })
+					pw2 = w + 4
+				end
 			end
 			-- "Desert Tan" over "PLA Matte"; a spool without a known colour name has its type alone.
 			local tx = ux + d + 7
-			local tw = unitW - d - 7 - pw
+			local tw, tw2 = unitW - d - 7 - pw, unitW - d - 7 - pw2
 			local kind = sp.type or sp.name or ""
 			local first = sp.colorName or kind
 			local h1 = v:text("SpoolCol" .. slot, "unitCol", first, tx, 0, { w = tw, fit = 0.85, measureOnly = true })
 			local two = sp.colorName and rowH >= SLOT_H
-			local h2 = two and v:text("SpoolMat" .. slot, "unitMat", kind, tx, 0, { w = tw, measureOnly = true }) or 0
+			local h2 = two and v:text("SpoolMat" .. slot, "unitMat", kind, tx, 0, { w = tw2, measureOnly = true }) or 0
 			v:text("SpoolCol" .. slot, "unitCol", first, tx, mid - (h1 + h2) / 2, { w = tw, fit = 0.85, color = sp.empty and BB.C.sec or nil })
-			if two then v:text("SpoolMat" .. slot, "unitMat", kind, tx, mid - (h1 + h2) / 2 + h1, { w = tw }) end
+			if two then v:text("SpoolMat" .. slot, "unitMat", kind, tx, mid - (h1 + h2) / 2 + h1, { w = tw2 }) end
 		end
 	end
 end
@@ -1209,6 +1224,7 @@ for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarg
 	BB.METERS.Large[#BB.METERS.Large + 1] = n
 end
 for i = 1, 16 do BB.METERS.Large[#BB.METERS.Large + 1] = "SpoolCol" .. i end
+for i = 1, 16 do BB.METERS.Large[#BB.METERS.Large + 1] = "SpoolPct" .. i end
 
 -- The complete view for a model: layout + the progress meters at value p + the spinner at `angle`.
 function BB.render(m, size, ctx, p, angle)
