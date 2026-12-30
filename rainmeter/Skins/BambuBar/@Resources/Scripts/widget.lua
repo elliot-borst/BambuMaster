@@ -1040,6 +1040,7 @@ end
 -- Drop below); the state file needs every unit's id for that.
 local SLOT_H = 29
 local UNIT_H = 33 + 3 * SLOT_H + 26
+local LABEL_X = 82 -- where "Humidity" and "Drying" start in a unit
 local function unitGrid(v, m, P, W, top, limit)
 	local gap = 24
 	local unitW = (W - gap) / 2
@@ -1056,21 +1057,20 @@ local function unitGrid(v, m, P, W, top, limit)
 			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, UNIT_H + 10, m.drag and
 				(m.drag.over == u and u ~= m.drag.from and "over" or u == m.drag.from and "from") or nil))
 		end
-		-- "AMS 2 Pro" and "Humidity 31%" over "Unit A" and "Drying Off", or in orange with a sun "Drying 3h 20m".
-		local right = ux + unitW
-		local hw, dw = 0, 0
-		if unit.humidity then
-			hw = select(2, v:text("AmsHum" .. id, "unitMat", unit.humidityLine or unit.humidity, right, uy, { align = "Right" })) + 6
+		-- "AMS 2 Pro" and "Humidity 31%" over "Unit A" and "Drying Off"; the time left is orange while it dries.
+		-- Icons and words stand in columns, the values end at the unit's right edge.
+		local function row(name, glyph, size, label, value, y, on)
+			local hex = on and BB.C.drying or SEC_HEX
+			local color = on and BB.rgba(BB.C.drying, 1) or nil
+			local h = v:text(name .. "Label" .. id, "unitMat", label, ux + LABEL_X, y, { color = color })
+			v:text(name .. id, "unitMat", value, ux + unitW, y, { align = "Right", color = color })
+			v:icon(name .. "Icon" .. id, glyph, ux + LABEL_X - 10 - size / 2, y + (h - size) / 2, size, hex, on and 1 or SEC_A)
 		end
-		v:text("AmsTitle" .. id, "unitMat", unit.kind or unit.title or "", ux, uy, { w = unitW - hw })
-		local y2 = uy + 14
-		if unit.dryingLine then
-			local on = unit.drying ~= nil
-			local h, w = v:text("AmsDry" .. id, "unitMat", unit.dryingLine, right, y2, { align = "Right", color = on and BB.rgba(BB.C.drying, 1) or nil })
-			if on then v:icon("AmsDryIcon" .. id, "sun", right - w - 15, y2 + (h - 12) / 2, 12, BB.C.drying, 1) end
-			dw = w + (on and 15 or 0) + 6
-		end
-		if (unit.name or "") ~= "" then v:text("AmsUnit" .. id, "unitMat", unit.name, ux, y2, { w = unitW - dw }) end
+		local textW = LABEL_X - 20
+		v:text("AmsTitle" .. id, "unitMat", unit.kind or unit.title or "", ux, uy, { w = unit.humidity and textW or unitW })
+		if (unit.name or "") ~= "" then v:text("AmsUnit" .. id, "unitMat", unit.name, ux, uy + 14, { w = textW }) end
+		if unit.humidity then row("AmsHum", "drop", 10, m.strings.humidity or "Humidity", unit.humidity, uy) end
+		if unit.dryingValue then row("AmsDry", "sun", 12, m.strings.drying or "Drying", unit.dryingValue, uy + 14, unit.drying ~= nil) end
 		local y1 = uy + 33
 		local spools = unit.spools or {}
 		local n = min(8, #spools)
@@ -1234,6 +1234,7 @@ for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarg
 	"Dash1", "Dash2", "Dash3", "Tile4", "TileLabel4", "TileValue4", "TileTarget4", "Cell1", "Cell2", "Cell3", "Cell4",
 	"AmsTitle", "AmsHumIcon", "AmsHum", "AmsDryIcon", "AmsDry", "AmsDryIcon2", "AmsDry2", "AmsDryIcon3", "AmsDry3",
 	"AmsDryIcon4", "AmsDry4", "AmsUnit", "AmsUnit2", "AmsUnit3", "AmsUnit4",
+	"AmsHumLabel", "AmsHumLabel2", "AmsHumLabel3", "AmsHumLabel4", "AmsDryLabel", "AmsDryLabel2", "AmsDryLabel3", "AmsDryLabel4",
 	"Spool1", "SpoolMat1", "SpoolAmt1", "Spool2", "SpoolMat2", "SpoolAmt2",
 	"Spool3", "SpoolMat3", "SpoolAmt3", "Spool4", "SpoolMat4", "SpoolAmt4",
 	"Spool5", "SpoolMat5", "SpoolAmt5", "Spool6", "SpoolMat6", "SpoolAmt6",

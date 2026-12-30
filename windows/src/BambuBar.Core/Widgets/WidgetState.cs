@@ -104,10 +104,8 @@ public sealed record WidgetState
         public string? Kind { get; init; }
         /// <summary>"Unit A"; null for the kinds that come alone.</summary>
         public string? Name { get; init; }
-        /// <summary>"Humidity 31%", when the unit measures it.</summary>
-        public string? HumidityLine { get; init; }
-        /// <summary>"Drying Off" or "Drying 3h 20m"; null for the kinds that can't dry.</summary>
-        public string? DryingLine { get; init; }
+        /// <summary>What stands after "Drying": "Off" or the time left; null for the kinds that can't dry.</summary>
+        public string? DryingValue { get; init; }
         /// <summary>Time left while the unit dries its filament ("3h 20m"), else null.</summary>
         public string? Drying { get; init; }
     }
@@ -127,6 +125,9 @@ public sealed record WidgetState
         /// <summary>Large's stats line: "Layer 161/284" and "ETA 3:28 PM".</summary>
         public string Layer { get; init; } = "Layer {0}";
         public string Eta { get; init; } = "ETA {0}";
+        /// <summary>The words heading an AMS unit in Large (the owner's, not in the catalog).</summary>
+        public string Humidity { get; init; } = "Humidity";
+        public string Drying { get; init; } = "Drying";
         /// <summary>The word under the Small widget's countdown ("left"); empty where the language has none.</summary>
         public string LeftWord { get; init; } = "";
         public string Last { get; init; } = "";
@@ -325,10 +326,8 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
                 Kind = u.Kind.Title(),
                 Name = u.Title[u.Kind.Title().Length..].Trim() is { Length: > 0 } letter ? $"Unit {letter}" : null,
                 Drying = u.DryingMinutesLeft > 0 ? Format.Duration(u.DryingMinutesLeft) : null,
-                // The owner's wording, not in the catalog.
-                HumidityLine = u.Humidity is { } percent ? $"Humidity {percent}%" : null,
-                DryingLine = u.DryingMinutesLeft > 0 ? $"Drying {Format.Duration(u.DryingMinutesLeft)}"
-                    : u.Kind is AmsKind.Ams or AmsKind.Lite ? null : "Drying Off",
+                DryingValue = u.DryingMinutesLeft > 0 ? Format.Duration(u.DryingMinutesLeft)
+                    : u.Kind is AmsKind.Ams or AmsKind.Lite ? null : Loc.T("Off"),
             }).ToList();
 
         var active = status?.ActiveSpool;

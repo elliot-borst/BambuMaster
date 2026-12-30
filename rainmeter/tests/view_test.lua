@@ -225,15 +225,17 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 					remain = (u * 10 + i) .. "%", fraction = 0.5, active = u == 3 and i == 2, empty = false, tooltip = "Slot" }
 			end
 			s.units[u] = { id = u - 1, title = "AMS 2 Pro " .. ("ABCD"):sub(u, u), humidity = (20 + u) .. "%", spools = spools,
-				kind = "AMS 2 Pro", name = "Unit " .. ("ABCD"):sub(u, u), humidityLine = "Humidity " .. (20 + u) .. "%", dryingLine = "Drying Off" }
+				kind = "AMS 2 Pro", name = "Unit " .. ("ABCD"):sub(u, u), dryingValue = "Off" }
 		end
 	end
 	for _, scene in ipairs({ "printing", "preparing", "paused", "finished", "idle", "failed" }) do
 		local v = render(scene, "Large", 0, four)
 		T.eq(v.out.AmsTitle.Text, "AMS 2 Pro")
 		T.eq(v.out.AmsUnit.Text, "Unit A")
-		T.eq(v.out.AmsDry4.Text, "Drying Off")
-		T.ok(not shown(v, "AmsDryIcon4"), "no sun when it is off")
+		T.eq(v.out.AmsDryLabel4.Text .. " " .. v.out.AmsDry4.Text, "Drying Off")
+		T.eq(v.out.AmsHumLabel4.X, v.out.AmsDryLabel4.X, "the words line up")
+		T.eq(v.out.AmsHum4.X, v.out.AmsDry4.X, "the values end together")
+		T.ok(shown(v, "AmsDryIcon4") and shown(v, "AmsHumIcon4"), "always a sun and a drop")
 		T.ok(shown(v, "Cell1") and shown(v, "Cell4"), scene .. ": units can be dragged")
 		T.ok(not shown(v, "ArtA"), scene .. ": no picture")
 		T.eq(v.out.TileLabel1.Text, "Left nozzle", "left nozzle first")
@@ -243,7 +245,7 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		T.ok(tonumber(v.out.Tile1.Y) + 44 < tonumber(v.out.AmsTitle.Y), scene .. ": tiles overlap")
 		T.ok(tonumber(v.out.SpoolCol4.Y) + 11 * 1.2 + 4 < tonumber(v.out.AmsTitle3.Y), scene .. ": rows too close")
 		T.eq(v.out.AmsUnit4.Text, "Unit D")
-		T.eq(v.out.AmsHum3.Text, "Humidity 23%")
+		T.eq(v.out.AmsHum3.Text, "23%")
 		T.eq(v.out.SpoolAmt16.Text, "44%")
 		T.eq(v.out.SpoolCol1.Text, "Lake Blue")
 		T.eq(v.out.SpoolAmt1.Text, "790g")
@@ -265,11 +267,11 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		end
 	end
 	T.ok(shown(render("idle", "Medium", 0, four), "Swatch1"), "Medium keeps its swatches")
-	local v = render("idle", "Large", 0, function(s) four(s); s.units[2].drying, s.units[2].dryingLine = "11h 59m", "Drying 11h 59m" end)
-	T.eq(v.out.AmsDry2.Text, "Drying 11h 59m", "drying: the time left")
+	local v = render("idle", "Large", 0, function(s) four(s); s.units[2].drying, s.units[2].dryingValue = "11h 59m", "11h 59m" end)
+	T.eq(v.out.AmsDry2.Text, "11h 59m", "drying: the time left")
 	T.ok(v.out.AmsDryIcon2.SvgImage:find("sun.svg", 1, true) and v.out.AmsDryIcon2.Attribute:find("FF9F0A", 1, true), "an orange sun")
-	T.eq(v.out.AmsHum2.Text, "Humidity 22%", "and the humidity")
-	T.ok(v.out.AmsDry2.FontColor ~= v.out.AmsDry3.FontColor, "orange only on the unit that dries")
+	T.eq(v.out.AmsHum2.Text, "22%", "and the humidity")
+	T.ok(not v.out.AmsDryIcon3.Attribute:find("FF9F0A", 1, true) and v.out.AmsDry2.FontColor ~= v.out.AmsDry3.FontColor, "orange only on the unit that dries")
 end)
 
 T.test("Large: 7-slot AMS 3P (P3C) shows all seven spools and hides unused 8-9", function()
