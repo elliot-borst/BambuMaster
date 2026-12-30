@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>BambuBar.Core.Tests</RootNamespace>
+  </PropertyGroup>
+  <!-- Windows runs the WPF and private helper lifecycle regressions alongside the portable suite.
+       A Windows RID also allows cross-publishing those tests to a machine without an SDK. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) Or $(RuntimeIdentifier.StartsWith('win-'))">
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
+    <ProjectReference Include="../../src/BambuBar.Windows/BambuBar.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <Compile Remove="Windows/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Where the tests find shared/ (fixtures, HMS, certificates) and project.yml, like the Mac's #filePath. -->
+    <AssemblyMetadata Include="RepoRoot" Value="$(RepoRoot)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BambuBar.Core\BambuBar.Core.csproj" />
+  </ItemGroup>
+</Project>
