@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BambuMaster's icon: BambuBar.ico and AppIcon.png in the Windows app's Assets, and the installer's small pictures.
+"""BambuMaster's icon: BambuMaster.ico and AppIcon.png in the Windows app's Assets, and the installer's small pictures.
 
     python3 windows/tools/make-icon.py        # needs Pillow
 
@@ -12,7 +12,7 @@ import os
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSETS = os.path.join(HERE, "..", "src", "BambuBar.Windows", "Assets")
+ASSETS = os.path.join(HERE, "..", "src", "BambuMaster.Windows", "Assets")
 ART = os.path.join(HERE, "..", "installer", "art")
 SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
 # Inno Setup's WizardSmallImageFile at 100 to 250 %.
@@ -62,7 +62,7 @@ def draw(size):
 
 def main():
     images = [draw(n) for n in SIZES]
-    images[-1].save(os.path.join(ASSETS, "BambuBar.ico"), sizes=[(n, n) for n in SIZES], append_images=images[:-1])
+    images[-1].save(os.path.join(ASSETS, "BambuMaster.ico"), sizes=[(n, n) for n in SIZES], append_images=images[:-1])
     images[-1].save(os.path.join(ASSETS, "AppIcon.png"))
     for w, h in WIZARD:
         side = round(min(w, h) * 0.86)

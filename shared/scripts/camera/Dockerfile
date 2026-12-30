@@ -1,4 +1,4 @@
-# A mock Bambu Lab printer camera for Bambu Bar's integration tests (see camera.py).
+# A mock Bambu Lab printer camera for BambuMaster's integration tests (see camera.py).
 FROM python:3.12-alpine
 RUN apk add --no-cache openssl
 WORKDIR /app

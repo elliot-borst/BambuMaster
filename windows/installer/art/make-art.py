@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The installer's pictures (BambuBar.iss: WizardImageFile, WizardSmallImageFile), one per Windows scale.
+"""The installer's pictures (BambuMaster.iss: WizardImageFile, WizardSmallImageFile), one per Windows scale.
 
     cd windows
-    dotnet run --project tools/BambuBar.Cli -- --art /tmp/printer.png 588 696
+    dotnet run --project tools/BambuMaster.Cli -- --art /tmp/printer.png 588 696
     python3 installer/art/make-art.py /tmp/printer.png       # needs Pillow; writes the .bmp files beside this script
 
 The tall picture (welcome and finish pages): a deep green night, a glow of Bambu green, the printer at work standing on
@@ -16,8 +16,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-FONT = os.path.join(REPO, "rainmeter", "Skins", "BambuBar", "@Resources", "Fonts", "Nunito-Bold.ttf")
-ICON = os.path.join(REPO, "windows", "src", "BambuBar.Windows", "Assets", "AppIcon.png")
+FONT = os.path.join(REPO, "rainmeter", "Skins", "BambuMaster", "@Resources", "Fonts", "Nunito-Bold.ttf")
+ICON = os.path.join(REPO, "windows", "src", "BambuMaster.Windows", "Assets", "AppIcon.png")
 
 # Inno Setup's sizes for 100, 125, 150, 175, 200, 225 and 250 % (WizardImageFile / WizardSmallImageFile).
 TALL = [(164, 314), (192, 386), (246, 459), (273, 556), (328, 628), (355, 700), (410, 797)]
@@ -76,7 +76,7 @@ def tall(printer, w, h):
     d = ImageDraw.Draw(img)
     title = ImageFont.truetype(FONT, round(26 * s))
     y = round(34 * s)
-    d.text((w / 2, y), "Bambu Bar", font=title, fill=(255, 255, 255), anchor="mt")
+    d.text((w / 2, y), "BambuMaster", font=title, fill=(255, 255, 255), anchor="mt")
     line = "Your printers in the tray"
     size = 11 * s
     while True:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend Bambu Lab P2S for developing Bambu Bar without a printer.
+"""A pretend Bambu Lab P2S for developing BambuMaster without a printer.
 
 Runs a TLS MQTT broker (mosquitto) on 127.0.0.1:8883 that accepts user `bblp` with access code
 `12345678`, answers `pushall` with a real P2S report (p2s-sample.json, from ha-bambulab) and then
@@ -7,7 +7,7 @@ streams deltas like the printer does: progress, layers, temperatures, fans. Paus
 speed and the chamber light work.
 
     shared/scripts/emulator/printer.py            # then:
-    "build/App.noindex/Bambu Bar.app/Contents/MacOS/Bambu Bar" --connect 127.0.0.1 22E00EMULATOR0 12345678 --insecure-tls
+    "build/App.noindex/BambuMaster.app/Contents/MacOS/BambuMaster" --connect 127.0.0.1 22E00EMULATOR0 12345678 --insecure-tls
 
 Needs mosquitto (brew install mosquitto) and openssl."""
 import copy, json, os, random, signal, subprocess, sys, threading, time

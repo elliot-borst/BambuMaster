@@ -7,14 +7,14 @@ Bambu keeps one catalogue per printer model, and a code can read differently on 
 and none on another. Each output file holds, for every code, the text most models share ("hms", "error"), and
 under "models" → serial prefix only the texts where that model differs. A text of "" means Bambu lists the code
 with no text on that model: Bambu Studio and Bambu Handy don't show those (HMS_0503_0000_0003_0027, which the X2D
-reports for as long as it runs, is one), and neither does Bambu Bar.
+reports for as long as it runs, is one), and neither does BambuMaster.
 
 Bambu's service has dropped some codes it once listed (AMS units E to H, the AMS-HT's), which printers can still
 report. --extra takes ha-bambulab's catalogues (MIT; custom_components/bambu_lab/pybambu/hms_error_text), saved
 from earlier versions of the same service, and adds the codes Bambu no longer lists, with their common text.
 
-A language's missing or empty texts fall back to English, and English decides whether a code is hidden. The model
-list is read from Sources/Shared/PrinterModel.swift, so a new model is picked up once it has a serial prefix.
+A language's missing or empty texts fall back to English, and English decides whether a code is hidden. PREFIXES
+lists the models.
 Stored as raw deflate (what NSData.decompressed(using: .zlib) and .NET's DeflateStream read).
 
 Usage: shared/scripts/make-hms.py shared/HMS --extra <ha-bambulab hms_error_text> [--cache DIR]
@@ -32,12 +32,8 @@ SECTIONS = {"device_hms": "hms", "device_error": "error"}
 EXTRA_FILES = {"pt-BR": "pt-br"}
 
 
-def model_prefixes():
-    source = open(os.path.join(ROOT, "Sources", "Shared", "PrinterModel.swift"), encoding="utf-8").read()
-    prefixes = list(dict.fromkeys(re.findall(r'serialPrefix: "([0-9A-Z]{3})"', source)))
-    if len(prefixes) < 10:
-        sys.exit(f"Found only {prefixes} in PrinterModel.swift")
-    return prefixes
+# The serial prefix of every model the app knows (PrinterModel.cs); add a new model's here.
+PREFIXES = "22E 331 01P 01S 00M 00W 03W 20P 039 030 26A 094 239 31B 32X 093".split()
 
 
 def fetch(lang, prefix, cache):
@@ -92,7 +88,7 @@ def main():
     if args.cache:
         os.makedirs(args.cache, exist_ok=True)
     os.makedirs(args.dst, exist_ok=True)
-    prefixes = model_prefixes()
+    prefixes = PREFIXES
 
     jobs = [(lang, prefix) for lang in LANGUAGES.values() for prefix in prefixes]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
