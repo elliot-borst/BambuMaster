@@ -25,7 +25,7 @@ camelCase JSON. `null` means "don't show".
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `v` | 1 | Contract version. A skin that sees a higher one shows "Update Bambu Bar". |
+| `v` | 1 | Contract version. A skin that sees a higher one shows "Update BambuMaster". |
 | `savedAt` | unix s | When written. Online but older than 30 min → draw as `offline` (the app has stopped). |
 | `serial`, `name`, `model` | string | Printer, title, model name. |
 | `url` | string | What a left click opens: `bambubar://printer/<serial>`, or `bambubar://open` with no printer set up. |
@@ -48,6 +48,7 @@ camelCase JSON. `null` means "don't show".
 | `temps[]` | `{label, value, target, color, kind}` | Up to three tiles; `kind` picks the glyph (`nozzle`, `bed`, `chamber`, `fan`). |
 | `ams` | `{title, humidity}`? | First AMS unit's header ("AMS 2 Pro A", "16%"). |
 | `spools[]` | see below | That unit's slots, in order. |
+| `units[]` | `{title, humidity, spools[]}` | Every AMS unit. With more than one, Large draws up to four in a grid, two a row. |
 | `activeSpoolLine` | string? | "PLA Silk+ · A4". |
 | `issue` | `{text, severity}`? | Most severe issue; `serious` or `common`. |
 | `lastJob` | `{name, outcome, ago, took}`? | `ago` is at `savedAt` ("1h 05m ago"). |
@@ -55,7 +56,8 @@ camelCase JSON. `null` means "don't show".
 | `motion` | bool | False when Windows' animation effects are off: no tweens, no pulses, no spinner (a static glyph). |
 | `strings` | object | Patterns with `{0}`/`{1}`: `lessThanMinute`, `minutes`, `hoursMinutes`, `daysHours`, `left`, `done`, `last`, and `leftWord` (the word under the Small countdown; empty where the language has none). Plain words: `doneWord` and `stoppedWord` (the Small dial's figure for a finished or stopped print with no `lastJob`). |
 
-`spools[]`: `{label, color, colors[], name, amount, fraction, active, empty, tooltip}`. `colors` has more than one
+`spools[]`: `{label, color, colors[], name, amount, remain, fraction, active, empty, tooltip}`. `remain` is the percentage
+left ("79%", "—" when not measured, empty for an empty slot). `colors` has more than one
 entry for multicolour spools (draw a multi-stop gradient); `fraction` is 0–1 or null when not measured; `tooltip` is
 the hover text.
 

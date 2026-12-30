@@ -141,6 +141,28 @@ public sealed class WidgetStateTests : IDisposable
     }
 
     [Fact]
+    public void EveryAmsUnitIsInTheState()
+    {
+        var doc = new ReportDocument();
+        doc.Apply((Dictionary<string, object?>)PlainJson.Parse(File.ReadAllText(Repo.Shared("ModelReports", "O1C.json")))!);
+        var status = ReportParser.Status(doc, HmsCatalog.Shared);
+        status.FitTo(PrinterModel.Find("O1C"));
+        status.UpdatedAt = Now;
+        var snap = new PrinterSnapshot
+        {
+            Serial = "31BF00000000011", PrinterName = "H2C", Model = "H2C",
+            Link = PrinterSnapshot.LinkState.Online, Status = status, SavedAt = Now,
+        };
+        var state = WidgetStateWriter.Build(snap, Now);
+        Assert.True(state.Units.Count >= 4);
+        Assert.Equal(status.Ams.Select(u => u.Title), state.Units.Select(u => u.Title));
+        Assert.All(state.Units.Take(4), u => Assert.Equal(4, u.Spools.Count));
+        Assert.Equal(state.Units[0].Spools, state.Spools);
+        var slot = status.Ams[3].Spools[1];
+        Assert.Equal(slot.IsLoaded ? slot.RemainText : "", state.Units[3].Spools[1].Remain);
+    }
+
+    [Fact]
     public void P3CWidgetStateIncludesAllSevenSpools()
     {
         var json = (Dictionary<string, object?>)PlainJson.Parse(File.ReadAllText(Repo.Shared("ModelReports", "N11.json")))!;

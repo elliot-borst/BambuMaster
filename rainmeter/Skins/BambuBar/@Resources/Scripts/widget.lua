@@ -80,6 +80,9 @@ BB.styles = {
 	amsHum = { face = "text", px = 11, weight = 500, color = "sec", lh = 1.25 },
 	spoolMat = { face = "text", px = 11, weight = 600, lh = 1.25 },
 	spoolAmt = { face = "num", px = 10.5, weight = 600, color = "sec", lh = 1.25 },
+	unitMat = { face = "text", px = 9.5, weight = 500, color = "sec", lh = 1.25 },
+	unitAmt = { face = "num", px = 11.5, weight = 700, lh = 1.2 },
+	tileSmall = { face = "num", px = 13, weight = 600, lh = 1.2 },
 	foot = { face = "text", px = 11.5, weight = 500, lh = 1.25 },
 	footRight = { face = "text", px = 11.5, weight = 500, color = "sec", lh = 1.25 },
 	info = { face = "text", px = 12, weight = 400, color = "sec", lh = 1.35 },
@@ -208,13 +211,14 @@ function BB.model(s, now)
 	m.strings = s.strings or {}
 	m.temps = s.temps or {}
 	m.spools = s.spools or {}
+	m.units = s.units or {}
 	m.motion = s.motion ~= false
 
 	if (s.v or 1) > 1 then
 		-- A newer app wrote this: the skins on disk are older than the app (the app copies them on update).
 		m.link, m.live, m.state = "unconfigured", false, "idle"
-		m.caption = "Update Bambu Bar"; m.headline = "Update Bambu Bar"; m.stateLine = ""; m.detail = ""
-		m.temps, m.spools, m.ams, m.issue = {}, {}, nil, nil
+		m.caption = "Update BambuMaster"; m.headline = "Update BambuMaster"; m.stateLine = ""; m.detail = ""
+		m.temps, m.spools, m.units, m.ams, m.issue = {}, {}, {}, nil, nil
 	end
 
 	-- What a click opens (contract: url; older files only had the serial).
@@ -232,7 +236,7 @@ function BB.model(s, now)
 		m.detail = o.detail or ""
 		m.info = o.info
 		m.stateColor = "#" .. BB.C.idle
-		m.temps, m.spools, m.ams, m.issue, m.activeSpoolLine = {}, {}, nil, nil, nil
+		m.temps, m.spools, m.units, m.ams, m.issue, m.activeSpoolLine = {}, {}, {}, nil, nil, nil
 		m.artUnlit = nil
 	end
 
@@ -261,6 +265,9 @@ function BB.model(s, now)
 	m.detailFirst = first
 
 	for _, sp in ipairs(m.spools) do if sp.active then m.activeSpool = sp end end
+	for _, u in ipairs(m.units) do
+		for _, sp in ipairs(u.spools or {}) do if sp.active then m.activeSpool = sp end end
+	end
 	if m.live and m.state == "preparing" and m.temps[1] then
 		local v, t = BB.num(m.temps[1].value), BB.num(m.temps[1].target)
 		m.heat = (v and t and t > 0) and min(1, max(0, v / t)) or 0
@@ -866,7 +873,8 @@ local function mediumInner(v, m, top, rowH, inLarge)
 	else
 		y = y + 2
 		v:text("Line2", "line2", m.stateLine or "", colX, y, { w = colW, lines = 2 })
-		if m.live then
+		-- Large has every spool further down.
+		if m.live and not inLarge then
 			local x = colX
 			for i = 1, min(8, #m.spools) do
 				local sp = m.spools[i]
@@ -889,6 +897,67 @@ function BB.viewMedium(m, ctx)
 	return v
 end
 
+-- Temperatures as one slim row (Large with several AMS units): the glyph and what it is, the value at the right; while
+-- heating "164° → 220°" takes the label's place.
+local function slimTemps(v, m, P, W, y)
+	local tileW, tileH = (W - 8 * 2) / 3, 26
+	for i = 1, min(3, #m.temps) do
+		local t = m.temps[i]
+		local x = P + (i - 1) * (tileW + 8)
+		local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
+		v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,9 | Fill Color %s | StrokeWidth 0",
+			n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
+		v:icon("TileIcon" .. i, t.kind, x + 9, y + 8, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
+		local tv, tt = BB.num(t.value), BB.num(t.target)
+		local heating = tv and tt and abs(tv - tt) > 2
+		local text = heating and (t.value .. " → " .. t.target) or (t.value or "")
+		local used, w = v:text("TileValue" .. i, "tileSmall", text, x + tileW - 9, 0, { measureOnly = true })
+		v:text("TileValue" .. i, "tileSmall", text, x + tileW - 9, y + (tileH - used) / 2, { align = "Right" })
+		if not heating then
+			local lw = tileW - 9 - 13 - w - 6 - 9
+			local lu = v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 22, 0, { w = lw, measureOnly = true })
+			v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 22, y + (tileH - lu) / 2, { w = lw })
+		end
+	end
+	return y + tileH
+end
+
+-- Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and percent left.
+local function unitGrid(v, m, P, W, y)
+	local gap = 12
+	local unitW = (W - gap) / 2
+	local slot = 0
+	for u = 1, min(4, #m.units) do
+		local unit = m.units[u]
+		local ux = P + ((u - 1) % 2) * (unitW + gap)
+		local uy = y + floor((u - 1) / 2) * 72
+		local id = u == 1 and "" or tostring(u)
+		local hw = 0
+		if unit.humidity then
+			local hu, w = v:text("AmsHum" .. id, "amsHum", unit.humidity, ux + unitW, uy, { align = "Right" })
+			v:icon("AmsHumIcon" .. id, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
+			hw = w + 13 + 6
+		end
+		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 3
+		local spools = unit.spools or {}
+		local n = min(8, #spools)
+		local colW = unitW / max(n, 4)
+		local d = min(24, colW - 3)
+		for i = 1, n do
+			slot = slot + 1
+			if slot > 16 then return end
+			local sp = spools[i]
+			local cx = ux + (i - 0.5) * colW
+			local o = BB.spoolOptions(sp, d, m.active and sp.active)
+			o.ToolTipText = BB.esc(sp.tooltip or "")
+			v:shape("Spool" .. slot, cx - d / 2, y1, o)
+			local ay = y1 + d + 1
+			local used = v:text("SpoolAmt" .. slot, "unitAmt", sp.remain or "", cx, ay, { align = "Center", w = colW })
+			v:text("SpoolMat" .. slot, "unitMat", sp.name or "", cx, ay + (used or 0), { align = "Center", w = colW })
+		end
+	end
+end
+
 function BB.viewLarge(m, ctx)
 	local v = BB.newView(ctx, "Large")
 	v.geo = {}
@@ -896,52 +965,56 @@ function BB.viewLarge(m, ctx)
 	local rowBottom = mediumInner(v, m, P, 125, true)
 	local bottom = 380 - P
 	if m.live then
-		-- Temperature tiles
-		local y = rowBottom + 14
-		local n = min(3, #m.temps)
-		local tileW = (W - 8 * 2) / 3
-		local tileH = 7 + 11 * 1.25 + 2 + 19 * 1.15 + 7
-		for i = 1, n do
-			local t = m.temps[i]
-			local x = P + (i - 1) * (tileW + 8)
-			local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
-			v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,11 | Fill Color %s | StrokeWidth 0",
-				n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
-			v:icon("TileIcon" .. i, t.kind, x + 9, y + 7 + 2, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
-			v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 9 + 13, y + 7, { w = tileW - 18 - 13 })
-			local vy = y + 7 + 11 * 1.25 + 2
-			local _, w = v:text("TileValue" .. i, "tileValue", t.value or "", x + 9, vy, {})
-			local tv, tt = BB.num(t.value), BB.num(t.target)
-			if tv and tt and abs(tv - tt) > 2 then
-				local tu = v:text("TileTarget" .. i, "tileTarget", "→ " .. t.target, x + 9 + w + 4, 0, { measureOnly = true })
-				v:text("TileTarget" .. i, "tileTarget", "→ " .. t.target, x + 9 + w + 4, vy + 19 * 1.15 - tu - 2,
-					{ color = BB.rgba(t.color, 1) })
-			end
-		end
-		y = y + tileH + 14
-
-		-- The first AMS unit
-		if m.ams and #m.spools > 0 then
-			local hu = v:text("AmsTitle", "amsTitle", m.ams.title or "", P, y, { w = W - 60 })
-			if m.ams.humidity then
-				local _, w = v:text("AmsHum", "amsHum", m.ams.humidity, P + W, y, { align = "Right" })
-				v:icon("AmsHumIcon", "drop", P + W - w - 13, y + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
-			end
-			y = y + hu + 9
-			local n = min(9, #m.spools)
-			local colW = W / max(n, 1)
-			local d = n > 6 and 28 or (n > 4 and 32 or 36)
+		if #m.units > 1 then
+			unitGrid(v, m, P, W, slimTemps(v, m, P, W, rowBottom + 10) + 10)
+		else
+			-- Temperature tiles
+			local y = rowBottom + 14
+			local n = min(3, #m.temps)
+			local tileW = (W - 8 * 2) / 3
+			local tileH = 7 + 11 * 1.25 + 2 + 19 * 1.15 + 7
 			for i = 1, n do
-				local sp = m.spools[i]
-				local x = P + (i - 1) * colW
-				local o = BB.spoolOptions(sp, d, m.active and sp.active)
-				o.ToolTipText = BB.esc(sp.tooltip or "")
-				v:shape("Spool" .. i, x + (colW - d) / 2, y, o)
-				local my = y + d + 3
-				local mu = v:text("SpoolMat" .. i, "spoolMat", sp.name or "", x + colW / 2, my,
-					{ align = "Center", w = colW - 2 })
-				v:text("SpoolAmt" .. i, "spoolAmt", sp.amount or "", x + colW / 2, my + mu + 3,
-					{ align = "Center", w = colW - 2 })
+				local t = m.temps[i]
+				local x = P + (i - 1) * (tileW + 8)
+				local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
+				v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,11 | Fill Color %s | StrokeWidth 0",
+					n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
+				v:icon("TileIcon" .. i, t.kind, x + 9, y + 7 + 2, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
+				v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 9 + 13, y + 7, { w = tileW - 18 - 13 })
+				local vy = y + 7 + 11 * 1.25 + 2
+				local _, w = v:text("TileValue" .. i, "tileValue", t.value or "", x + 9, vy, {})
+				local tv, tt = BB.num(t.value), BB.num(t.target)
+				if tv and tt and abs(tv - tt) > 2 then
+					local tu = v:text("TileTarget" .. i, "tileTarget", "→ " .. t.target, x + 9 + w + 4, 0, { measureOnly = true })
+					v:text("TileTarget" .. i, "tileTarget", "→ " .. t.target, x + 9 + w + 4, vy + 19 * 1.15 - tu - 2,
+						{ color = BB.rgba(t.color, 1) })
+				end
+			end
+			y = y + tileH + 14
+
+			-- The first AMS unit
+			if m.ams and #m.spools > 0 then
+				local hu = v:text("AmsTitle", "amsTitle", m.ams.title or "", P, y, { w = W - 60 })
+				if m.ams.humidity then
+					local _, w = v:text("AmsHum", "amsHum", m.ams.humidity, P + W, y, { align = "Right" })
+					v:icon("AmsHumIcon", "drop", P + W - w - 13, y + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
+				end
+				y = y + hu + 9
+				local n = min(9, #m.spools)
+				local colW = W / max(n, 1)
+				local d = n > 6 and 28 or (n > 4 and 32 or 36)
+				for i = 1, n do
+					local sp = m.spools[i]
+					local x = P + (i - 1) * colW
+					local o = BB.spoolOptions(sp, d, m.active and sp.active)
+					o.ToolTipText = BB.esc(sp.tooltip or "")
+					v:shape("Spool" .. i, x + (colW - d) / 2, y, o)
+					local my = y + d + 3
+					local mu = v:text("SpoolMat" .. i, "spoolMat", sp.name or "", x + colW / 2, my,
+						{ align = "Center", w = colW - 2 })
+					v:text("SpoolAmt" .. i, "spoolAmt", sp.amount or "", x + colW / 2, my + mu + 3,
+						{ align = "Center", w = colW - 2 })
+				end
 			end
 		end
 
@@ -995,7 +1068,7 @@ BB.METERS = {
 }
 BB.METERS.Large = {}
 for _, n in ipairs(BB.METERS.Medium) do
-	if not find(n, "^Temp") then BB.METERS.Large[#BB.METERS.Large + 1] = n end
+	if not find(n, "^Temp") and not find(n, "^Swatch") then BB.METERS.Large[#BB.METERS.Large + 1] = n end
 end
 for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarget1", "Tile2", "TileIcon2",
 	"TileLabel2", "TileValue2", "TileTarget2", "Tile3", "TileIcon3", "TileLabel3", "TileValue3", "TileTarget3",
@@ -1004,7 +1077,12 @@ for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarg
 	"Spool3", "SpoolMat3", "SpoolAmt3", "Spool4", "SpoolMat4", "SpoolAmt4",
 	"Spool5", "SpoolMat5", "SpoolAmt5", "Spool6", "SpoolMat6", "SpoolAmt6",
 	"Spool7", "SpoolMat7", "SpoolAmt7", "Spool8", "SpoolMat8", "SpoolAmt8",
-	"Spool9", "SpoolMat9", "SpoolAmt9", "FootIcon", "FootText", "FootRight",
+	"Spool9", "SpoolMat9", "SpoolAmt9", "Spool10", "SpoolMat10", "SpoolAmt10",
+	"Spool11", "SpoolMat11", "SpoolAmt11", "Spool12", "SpoolMat12", "SpoolAmt12",
+	"Spool13", "SpoolMat13", "SpoolAmt13", "Spool14", "SpoolMat14", "SpoolAmt14",
+	"Spool15", "SpoolMat15", "SpoolAmt15", "Spool16", "SpoolMat16", "SpoolAmt16",
+	"AmsTitle2", "AmsHumIcon2", "AmsHum2", "AmsTitle3", "AmsHumIcon3", "AmsHum3",
+	"AmsTitle4", "AmsHumIcon4", "AmsHum4", "FootIcon", "FootText", "FootRight",
 	"InfoBox", "InfoIcon", "InfoText" }) do
 	BB.METERS.Large[#BB.METERS.Large + 1] = n
 end

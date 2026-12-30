@@ -278,6 +278,19 @@ public static class Snapshot
             var (state, art) = ShowcaseScenes.Build(scene, Showcase.SceneSeconds / 2, now, printer);
             rows.Add((scene.ToString(), state, art));
         }
+        // Four AMS units (the owner's H2C): the first scene's unit with other letters and amounts.
+        var first = rows[0];
+        if (first.State.Units is [var one, ..])
+        {
+            rows.Add(("Four AMS", first.State with
+            {
+                Units = [.. "ABCD".Select((letter, u) => one with
+                {
+                    Title = $"AMS 2 Pro {letter}",
+                    Spools = [.. one.Spools.Select((sp, i) => sp with { Remain = $"{100 - 7 * (4 * u + i)}%", Fraction = 1 - 0.07 * (4 * u + i) })],
+                })],
+            }, first.Art));
+        }
         var lastJob = new JobRecord
         {
             Name = "Articulated Dragon", StartedAt = now.AddHours(-5), EndedAt = now.AddHours(-2), Outcome = JobOutcome.Finished, TotalLayers = 284,

@@ -1,9 +1,11 @@
-# Builds BambuMaster's x64 installer on this PC, unsigned: tests, publish, FFmpeg, Rainmeter, notices, Inno Setup.
-#   pwsh windows/build-local.ps1 [-SkipTests]
+# Builds BambuMaster's signed x64 installer on this PC: tests, publish, FFmpeg, Rainmeter, notices, Inno Setup.
+#   pwsh windows/build-local.ps1 [-SkipTests] [-Unsigned]
+# Signing uses the owner's Certum certificate: SimplySign Desktop must be logged in, or the build fails (-Unsigned is for
+# test builds that aren't installed).
 # Needs the .NET 10 SDK (%USERPROFILE%\.dotnet or on PATH), Inno Setup 6, and FFmpeg's DLLs in build\ffmpeg\win-x64
 # (windows/ffmpeg/build.sh makes them on Linux; they only change when windows/ffmpeg does).
 # The result: build\installer\BambuMaster-<version>-windows-x64.exe
-param([switch] $SkipTests)
+param([switch] $SkipTests, [switch] $Unsigned)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path $PSScriptRoot
@@ -22,6 +24,17 @@ $dotnet = if (Test-Path $own) { $env:DOTNET_ROOT = Split-Path $own; $own } else 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
   Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 is not installed' }
+if (-not $Unsigned) {
+  $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+    Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+  if (-not $signtool) { throw 'signtool.exe not found (Windows SDK)' }
+  $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
+    Where-Object { $_.Subject -like 'CN=Open Source Developer Elliot Borst,*' -and $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date) } |
+    Sort-Object NotAfter | Select-Object -Last 1
+  if (-not $cert) { throw 'Signing certificate not available: log in to SimplySign Desktop' }
+  if ($cert.NotAfter -lt (Get-Date).AddDays(28)) { Write-Warning "The signing certificate expires on $($cert.NotAfter.ToString('yyyy-MM-dd'))" }
+  $sign = 'sign', '/sha1', $cert.Thumbprint, '/fd', 'sha256', '/tr', 'http://time.certum.pl', '/td', 'sha256', '/d', 'BambuMaster'
+}
 foreach ($dll in ((Get-Content "$PSScriptRoot\ffmpeg\version.txt") -match '^dlls=' -replace '^dlls=') -split '\s+') {
   if (-not (Test-Path (Join-Path $ffmpeg $dll))) { throw "$ffmpeg has no ${dll}: run windows/ffmpeg/build.sh on Linux and copy its win-x64 folder there" }
 }
@@ -62,8 +75,18 @@ try {
   Copy-Item -Recurse $rainmeter (Join-Path $image 'Rainmeter')
   & .\installer\notices.ps1 -App $image
 
+  $isccSign = @()
+  if (-not $Unsigned) {
+    # Before the installer packs them; Inno signs the installer and its uninstaller.
+    $own = 'BambuBar.exe', 'BambuBar.dll', 'BambuBar.Core.dll' | ForEach-Object { Join-Path $image $_ }
+    Invoke-Checked 'Sign the app' { & $signtool @sign /q $own }
+    $isccSign = "/Sbambumaster=`$q$signtool`$q $($sign -join ' ') `$f", '/DSignTool=bambumaster'
+  }
+
   $version = .\tools\version.ps1
-  Invoke-Checked 'Installer' { & $iscc /Qp "/DAppVersion=$version" /DArch=x64 "/DSourceDir=$image" "/DOutputDir=$repo\build\installer" installer\BambuBar.iss }
-  Get-Item "$repo\build\installer\BambuMaster-$version-windows-x64.exe" | ForEach-Object { "$($_.FullName) ($([math]::Round($_.Length / 1MB, 1)) MB, unsigned)" }
+  Invoke-Checked 'Installer' { & $iscc /Qp @isccSign "/DAppVersion=$version" /DArch=x64 "/DSourceDir=$image" "/DOutputDir=$repo\build\installer" installer\BambuBar.iss }
+  $setup = Get-Item "$repo\build\installer\BambuMaster-$version-windows-x64.exe"
+  if (-not $Unsigned) { Invoke-Checked 'Verify the signatures' { & $signtool verify /pa /tw /q $setup.FullName $own } }
+  "$($setup.FullName) ($([math]::Round($setup.Length / 1MB, 1)) MB, $($Unsigned ? 'unsigned' : 'signed'))"
 }
 finally { Pop-Location }
