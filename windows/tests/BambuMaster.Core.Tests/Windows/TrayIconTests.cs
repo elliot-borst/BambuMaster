@@ -56,6 +56,7 @@ public class TrayIconTests
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
             try { test(); done.SetResult(); }
             catch (Exception e) { done.SetException(e); }
             finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
