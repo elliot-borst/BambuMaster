@@ -506,7 +506,7 @@ public sealed class WidgetCard : FrameworkElement
         return used;
     }
 
-    private const double LargeHeight = 498;
+    private const double LargeHeight = 548;
 
     private void DrawLarge(DrawingContext dc, Model m)
     {
@@ -608,7 +608,7 @@ public sealed class WidgetCard : FrameworkElement
     }
 
     /// <summary>A slot's row, and an AMS unit: its two title rows and four slots.</summary>
-    private const double SlotH = 29, UnitH = 33 + 3 * SlotH + 26;
+    private const double SlotH = 36, HeadH = 40, UnitH = HeadH + 3 * SlotH + 26;
 
     /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's
     /// name and type, and percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly
@@ -637,7 +637,7 @@ public sealed class WidgetCard : FrameworkElement
             if (unit.Name is { Length: > 0 } name) Text(dc, name, St.UnitMat, ux, uy + 14, new() { W = labelX - 20 });
             if (unit.Humidity is { } humidity) Row("drop", 10, m.S.Strings.Humidity, humidity, uy, false);
             if (unit.DryingValue is { } drying) Row("sun", 12, m.S.Strings.Drying, drying, uy + 14, unit.Drying is not null);
-            var y1 = uy + 33;
+            var y1 = uy + HeadH;
             var spools = unit.Spools.Take(8).ToList();
             // Four slots fill the unit with two lines each; a rack's seven get one line.
             var rowH = 4 * slotH / Math.Max(spools.Count, 4);

@@ -264,7 +264,7 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		T.ok(not shown(v, "SpoolMat16"))
 		T.ok(not shown(v, "Swatch1"), scene .. ": no swatches")
 		if shown(v, "FootText") then
-			T.ok(tonumber(v.out.SpoolMat15.Y) + 29 <= tonumber(v.out.FootText.Y), scene .. ": footer overlaps")
+			T.ok(tonumber(v.out.SpoolMat15.Y) + 36 <= tonumber(v.out.FootText.Y), scene .. ": footer overlaps")
 		end
 	end
 	T.ok(shown(render("idle", "Medium", 0, four), "Swatch1"), "Medium keeps its swatches")
