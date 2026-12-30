@@ -35,6 +35,7 @@ BB.STALE_AFTER = 30 * 60
 BB.C = {
 	accent = "21CC6B", preparing = "5CA8FF", paused = "FFB83D", failed = "FF5C5C", finished = "6BDB9E",
 	idle = "9EA8B3", secondary = "8E8E93", nozzle = "FF7A4D", bed = "FFB84D", chamber = "8CB3FF",
+	drying = "FF9F0A",
 	text = "F2F2F5FF", sec = "EBEBF59E", tile = "FFFFFF12", track = "FFFFFF1A",
 }
 
@@ -96,7 +97,7 @@ BB.styles = {
 
 -- Glyphs in @Resources\Icons. stroke = the file has a group with id "s" drawn with a stroke.
 BB.ICONS = {
-	nozzle = "fire", bed = "heat", chamber = "temperature", fan = "fan", drop = "drop", check = "checkmark",
+	nozzle = "fire", bed = "heat", chamber = "temperature", fan = "fan", drop = "drop", sun = "sun", check = "checkmark",
 	cross = "dismiss", bang = "important", pause = "pause", warn = "warning", okCircle = "checkmark-circle",
 	xCircle = "dismiss-circle", key = "key", wifiOff = "wifi-off", printer = "printer",
 }
@@ -1018,6 +1019,18 @@ local function tempStrip(v, m, P, W, y)
 	return y + tileH
 end
 
+-- The right end of a unit's title row: its humidity, or while it dries an orange sun and the time left.
+-- Returns the text's height and the width used.
+local function unitStatus(v, id, unit, right, y)
+	local text = unit.drying or unit.humidity
+	if not text then return 0, 0 end
+	local h, w = v:text("AmsHum" .. id, "amsHum", text, right, y, { align = "Right", color = unit.drying and BB.rgba(BB.C.drying, 1) or nil })
+	local size = unit.drying and 12 or 10
+	v:icon("AmsHumIcon" .. id, unit.drying and "sun" or "drop", right - w - size - 3, y + (h - size) / 2, size,
+		unit.drying and BB.C.drying or SEC_HEX, unit.drying and 1 or SEC_A)
+	return h, w + size + 3
+end
+
 -- Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's name and type, and percent left.
 -- The rows share the height between `top` and `limit` evenly. Cell<n> is the area a unit is dragged by (Press, Over,
 -- Drop below); the state file needs every unit's id for that.
@@ -1039,12 +1052,8 @@ local function unitGrid(v, m, P, W, top, limit)
 			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, UNIT_H + 10, m.drag and
 				(m.drag.over == u and u ~= m.drag.from and "over" or u == m.drag.from and "from") or nil))
 		end
-		local hw = 0
-		if unit.humidity then
-			local hu, w = v:text("AmsHum" .. id, "amsHum", unit.humidity, ux + unitW, uy, { align = "Right" })
-			v:icon("AmsHumIcon" .. id, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
-			hw = w + 13 + 6
-		end
+		local _, hw = unitStatus(v, id, unit, ux + unitW, uy)
+		if hw > 0 then hw = hw + 6 end
 		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 6
 		local spools = unit.spools or {}
 		local n = min(8, #spools)
@@ -1127,10 +1136,7 @@ function BB.viewLarge(m, ctx)
 			-- The first AMS unit
 			if m.ams and #m.spools > 0 then
 				local hu = v:text("AmsTitle", "amsTitle", m.ams.title or "", P, y, { w = W - 60 })
-				if m.ams.humidity then
-					local _, w = v:text("AmsHum", "amsHum", m.ams.humidity, P + W, y, { align = "Right" })
-					v:icon("AmsHumIcon", "drop", P + W - w - 13, y + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
-				end
+				unitStatus(v, "", m.ams, P + W, y)
 				y = y + hu + 9
 				local n = min(9, #m.spools)
 				local colW = W / max(n, 1)

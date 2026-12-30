@@ -46,9 +46,9 @@ camelCase JSON. `null` means "don't show".
 | `remainingMinutes` | int | Paused: shown as is. Printing: `ceil((endsAt − now) / 60)`, at least 0. |
 | `layers`, `layer`, `totalLayers` | string?, int | "170/305". |
 | `temps[]` | `{label, value, target, color, kind, side}` | Up to four: with two nozzles and a chamber, the idle nozzle is the fourth, which only Large with several AMS units draws. `kind` picks the glyph (`nozzle`, `bed`, `chamber`, `fan`); `side` is `left` or `right` for one of two nozzles. |
-| `ams` | `{title, humidity}`? | First AMS unit's header ("AMS 2 Pro A", "16%"). |
+| `ams` | `{title, humidity, drying}`? | First AMS unit's header ("AMS 2 Pro A", "16%"). |
 | `spools[]` | see below | That unit's slots, in order. |
-| `units[]` | `{id, title, humidity, spools[]}` | Every AMS unit, in the order they were dragged into. Each slot shows its `colorName` ("Desert Tan", null when unknown) over its `type` ("PLA Matte"), and `grams` ("790g", null when the spool's weight or percentage is unknown) over `remain` ("79%"). With more than one, Large draws up to four in a grid, two a row; dropping one on another swaps them and runs `BambuBar.exe --ams-order <serial> <ids>`, which saves the order. |
+| `units[]` | `{id, title, humidity, drying, spools[]}` | Every AMS unit, in the order they were dragged into. While a unit dries, `drying` is the time left ("3h 20m", else null) and Large shows it with an orange sun in place of the humidity. Each slot shows its `colorName` ("Desert Tan", null when unknown) over its `type` ("PLA Matte"), and `grams` ("790g", null when the spool's weight or percentage is unknown) over `remain` ("79%"). With more than one, Large draws up to four in a grid, two a row; dropping one on another swaps them and runs `BambuBar.exe --ams-order <serial> <ids>`, which saves the order. |
 | `activeSpoolLine` | string? | "PLA Silk+ · A4". |
 | `issue` | `{text, severity}`? | Most severe issue; `serious` or `common`. |
 | `lastJob` | `{name, outcome, ago, took}`? | `ago` is at `savedAt` ("1h 05m ago"). |

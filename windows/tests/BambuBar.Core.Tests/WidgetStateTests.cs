@@ -153,8 +153,14 @@ public sealed class WidgetStateTests : IDisposable
             Serial = "31BF00000000011", PrinterName = "H2C", Model = "H2C",
             Link = PrinterSnapshot.LinkState.Online, Status = status, SavedAt = Now,
         };
+        // Drying: the time left on that unit only.
+        foreach (var u in status.Ams) u.DryingMinutesLeft = 0;
+        status.Ams[1].DryingMinutesLeft = 200;
         var state = WidgetStateWriter.Build(snap, Now);
         Assert.True(state.Units.Count >= 4);
+        Assert.Equal("3h 20m", state.Units[1].Drying);
+        Assert.Null(state.Units[0].Drying);
+        Assert.Null(state.Ams?.Drying);
         Assert.Equal(status.Ams.Select(u => u.Title), state.Units.Select(u => u.Title));
         Assert.All(state.Units.Take(4), u => Assert.Equal(4, u.Spools.Count));
         Assert.Equal(state.Units[0].Spools, state.Spools);

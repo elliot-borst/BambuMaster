@@ -1,6 +1,6 @@
 The Fluent UI System Icons here (every .svg whose first line names ic_fluent_…) come from
 https://github.com/microsoft/fluentui-system-icons, under this license. heat.svg, fan.svg and printer.svg are
-Bambu Bar's own.
+Bambu Bar's own; sun.svg is BambuMaster's.
 
 MIT License
 
