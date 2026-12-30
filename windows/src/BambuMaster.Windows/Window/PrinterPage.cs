@@ -76,7 +76,7 @@ internal sealed class PrinterPage(WindowContext ctx) : Page(ctx)
             new StackPanel { Children = { _temperatures.Root, _fans.Host } });
         climate.Margin = new Thickness(0, 0, 0, W.Gap);
 
-        _filament = new FilamentSection(_panel, swatch: 48, spacing: 20);
+        _filament = new FilamentSection(_panel, swatch: 56, spacing: 34);
         _filamentCard = W.Group(Loc.T("Filament"), AppPage.Filament.Glyph(), _filament.Root);
 
         var job = W.Rows((_hero, GridLength.Auto), (_connectionHost, GridLength.Auto), (_controlsHost, GridLength.Auto), (_lockedNote, GridLength.Auto),

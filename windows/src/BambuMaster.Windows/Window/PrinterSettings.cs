@@ -37,7 +37,7 @@ internal sealed class PrinterSettingsGroup
     private readonly ToggleSwitch _camera;
     private readonly Region _cameraWarning = new();
     private readonly Region _ignored = new();
-    private readonly TextField _addCodeField = new(Loc.T("HMS code"), width: 226, placeholder: "HMS_0500_0500_0001_0031", mono: true);
+    private readonly TextField _addCodeField = new(Loc.T("HMS code"), width: 210, placeholder: "HMS_0500_0500_0001_0031", mono: true);
     private readonly ChromeButton _addCodeButton;
     private readonly TextBlock _addCodeFeedback = Ui.Paragraph("", WRamp.Note, ThemeKeys.TextSecondary);
     private string _savedName = "";

@@ -12,3 +12,4 @@ Newer
 Older
 Preview
 Restore
+Turn the camera on for each printer too, in the printer's settings on its Printer page. While it's off, the camera is hidden everywhere: the Printer page, the tray panel and the menus.

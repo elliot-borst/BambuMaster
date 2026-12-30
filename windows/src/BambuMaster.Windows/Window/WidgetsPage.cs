@@ -201,7 +201,7 @@ internal sealed class WidgetsPage(WindowContext ctx) : Page(ctx)
         };
         var digit = Ui.Text(n.ToString(System.Globalization.CultureInfo.CurrentCulture), 12, FontWeights.Bold);
         digit.HorizontalAlignment = HorizontalAlignment.Center;
-        digit.Foreground = Palette.Brush(Palette.TintDeep);
+        digit.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextLink);
         number.Child = digit;
         grid.Children.Add(Ui.At(number, 0));
         var icon = Icons.Glyph(glyph, 14, ThemeKeys.TextSecondary);
@@ -291,7 +291,7 @@ internal sealed class Showcase : IDisposable
         _stage = BuildStage();
         _title = Ui.Text("", 17, FontWeights.SemiBold);
         _summary = Ui.Paragraph("", WRamp.Detail);
-        _details = W.Group(Loc.T("Size"), Icons.OpenWindow, new Stack { Spacing = 14, Children = { SizePicker(), _title, _summary, _features } });
+        _details = W.Group(Loc.T("Size"), "\uE740", new Stack { Spacing = 14, Children = { SizePicker(), _title, _summary, _features } });
 
         ShowSize(animate: false);
         ShowScene(animate: false);
