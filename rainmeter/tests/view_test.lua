@@ -198,6 +198,34 @@ T.test("Large: tiles, AMS, footer; the info box when not live", function()
 	T.ok(not shown(v, "Tile1"))
 end)
 
+T.test("Large: four AMS units, every spool with its percentage, clear of the footer, no spools in the top row", function()
+	local function four(s)
+		s.units = {}
+		for u = 1, 4 do
+			local spools = {}
+			for i = 1, 4 do
+				spools[i] = { label = "x", color = "#21CC6B", colors = { "#21CC6B" }, name = "PETG", amount = "1 kg",
+					remain = (u * 10 + i) .. "%", fraction = 0.5, active = u == 3 and i == 2, empty = false, tooltip = "Slot" }
+			end
+			s.units[u] = { title = "AMS 2 Pro " .. ("ABCD"):sub(u, u), humidity = (20 + u) .. "%", spools = spools }
+		end
+	end
+	for _, scene in ipairs({ "printing", "preparing", "paused", "finished", "idle", "failed" }) do
+		local v = render(scene, "Large", 0, four)
+		T.eq(v.out.AmsTitle.Text, "AMS 2 Pro A")
+		T.eq(v.out.AmsTitle4.Text, "AMS 2 Pro D")
+		T.eq(v.out.AmsHum3.Text, "23%")
+		T.eq(v.out.SpoolAmt1.Text, "11%")
+		T.eq(v.out.SpoolAmt16.Text, "44%")
+		T.eq(v.out.SpoolMat16.Text, "PETG")
+		T.ok(not shown(v, "Swatch1"), scene .. ": no swatches")
+		if shown(v, "FootText") then
+			T.ok(tonumber(v.out.SpoolMat16.Y) + 9.5 * 1.25 <= tonumber(v.out.FootText.Y), scene .. ": footer overlaps")
+		end
+	end
+	T.ok(shown(render("idle", "Medium", 0, four), "Swatch1"), "Medium keeps its swatches")
+end)
+
 T.test("Large: 7-slot AMS 3P (P3C) shows all seven spools and hides unused 8-9", function()
 	local v = render("printing", "Large", 0, function(s)
 		s.ams = { title = "AMS 3P", humidity = "38%" }

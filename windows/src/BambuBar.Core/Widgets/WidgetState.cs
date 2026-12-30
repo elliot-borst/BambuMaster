@@ -60,6 +60,8 @@ public sealed record WidgetState
     public IReadOnlyList<Temp> Temps { get; init; } = [];
     public AmsHeader? Ams { get; init; }
     public IReadOnlyList<SpoolView> Spools { get; init; } = [];
+    /// <summary>Every AMS unit with its spools (<see cref="Ams"/> and <see cref="Spools"/> are the first one's).</summary>
+    public IReadOnlyList<UnitView> Units { get; init; } = [];
     public string? ActiveSpoolLine { get; init; }
     public IssueView? Issue { get; init; }
     public LastJobView? LastJob { get; init; }
@@ -75,7 +77,12 @@ public sealed record WidgetState
     public sealed record Temp(string Label, string Value, string? Target, string Color, string Kind);
     public sealed record AmsHeader(string Title, string? Humidity);
     public sealed record SpoolView(string Label, string Color, IReadOnlyList<string> Colors, string Name, string Amount,
-        double? Fraction, bool Active, bool Empty, string Tooltip);
+        double? Fraction, bool Active, bool Empty, string Tooltip)
+    {
+        /// <summary>What's left in percent ("79%"), "—" when not measured, nothing for an empty slot.</summary>
+        public string Remain { get; init; } = "";
+    }
+    public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools);
     public sealed record IssueView(string Text, string Severity);
     public sealed record OfflineView(string Caption, string Headline, string StateLine, string Detail, string Info);
     public sealed record LastJobView(string Name, string Outcome, string Ago, string? Took);
@@ -262,13 +269,17 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
         }
 
         var unit = status?.Ams.FirstOrDefault();
-        var spools = (unit?.Spools ?? []).Select(sp => new WidgetState.SpoolView(
+        var units = (status?.Ams ?? []).Select(u => new WidgetState.UnitView(u.Title, u.Humidity is { } h ? $"{h}%" : null,
+            u.Spools.Select(sp => new WidgetState.SpoolView(
             sp.Label, Hex(sp.Color), sp.Colors.Select(Hex).ToList(),
             sp.IsLoaded ? sp.Material : Loc.T("Empty", "Filament slot"),
             sp.IsLoaded ? sp.AmountText : sp.Label,
             sp.IsLoaded && sp.Remain is { } r ? r / 100.0 : null,
             status!.ActiveSpoolId == sp.Id, !sp.IsLoaded,
-            sp.IsLoaded ? $"{sp.Brand ?? ""} {sp.DisplayName} {sp.ColorName ?? ""} · {sp.RemainDetail}".Trim() : sp.RemainText)).ToList();
+            sp.IsLoaded ? $"{sp.Brand ?? ""} {sp.DisplayName} {sp.ColorName ?? ""} · {sp.RemainDetail}".Trim() : sp.RemainText)
+            {
+                Remain = sp.IsLoaded ? sp.RemainText : "",
+            }).ToList())).ToList();
 
         var active = status?.ActiveSpool;
         var issue = status?.MostSevereIssue;
@@ -311,8 +322,9 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             EndsAt = status?.EstimatedEnd?.ToUnixTimeSeconds(), RemainingMinutes = status?.RemainingMinutes ?? 0,
             Layers = layers, Layer = status?.Layer ?? 0, TotalLayers = status?.TotalLayers ?? 0,
             Temps = temps,
-            Ams = unit is null ? null : new(unit.Title, unit.Humidity is { } h ? $"{h}%" : null),
-            Spools = spools,
+            Ams = units.Count == 0 ? null : new(units[0].Title, units[0].Humidity),
+            Spools = units.Count == 0 ? [] : units[0].Spools,
+            Units = units,
             ActiveSpoolLine = active is { IsLoaded: true } ? $"{active.DisplayName} · {active.SlotName}" : null,
             Issue = issue is null ? null : new(issue.Message, issue.Severity <= IssueSeverity.Serious ? "serious" : "common"),
             LastJob = lastJob, Art = art, ArtUnlit = artUnlit, Motion = motion,

@@ -8,7 +8,9 @@ Lab H2C with 4x AMS 2 Pro, over LAN. The app in use is the Windows one, `windows
 
 - Personal use only: the repo stays private, with no releases and no distribution. `LICENSE` and the About page's credit
   to NINA LABS stay. "Bambu" is Bambu Lab's trademark: rename before ever making it public.
-- Builds are unsigned: the owner's Certum certificate is for public open-source projects.
+- The owner lets agents build and install new versions right away, without asking, and wants them signed with their Certum
+  certificate through SimplySign (2026-12-30). For this repo that overrides the global "public projects only" signing rule.
+  "Release" means installing on their PC.
 - Never print the printer's access code. It lives in Credential Manager (`BambuMaster/<serial>`) and Bambu Studio's
   config on the PC.
 - Commands that change the printer (pause, stop, G-code, temperatures) need the owner's OK; reading status is fine.
@@ -27,16 +29,19 @@ Only what the owner sees says BambuMaster, so upstream changes still merge:
 
 There is no .NET on claudecode, so push the branch and build over `ssh astralhorizon` in `C:\GitHub\BambuMaster`:
 
-    pwsh windows\build-local.ps1              # tests, then build\installer\BambuMaster-<version>-windows-x64.exe
-    <installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART    # restarts the app if it was running
+    pwsh windows\build-local.ps1              # tests, sign, then build\installer\BambuMaster-<version>-windows-x64.exe
+    <installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART    # from the desktop session (below): it restarts the app
 
+- Signing needs SimplySign Desktop logged in on the PC (the owner's phone code); then it works over SSH too.
 - The .NET 10 SDK is in `%USERPROFILE%\.dotnet` only; the PATH one is 9.
 - FFmpeg's DLLs sit in `build\ffmpeg\win-x64` on the PC, with a copy in `mindforge:~/bambumaster-ffmpeg/out`. Rebuild with
   `windows/ffmpeg/build.sh` on MindForge (40 s) only when `windows/ffmpeg/` changes.
-- SSH has no desktop. Anything that opens a window (`--snapshot`, starting the app) needs a temporary scheduled task with
+- SSH has no desktop. Anything that opens a window (`--snapshot`, starting the app, the installer) needs a temporary scheduled task with
   `-LogonType Interactive`, unregistered afterwards.
 - `ViewportTests` fails on this PC in upstream's code too: software Direct3D runs out of memory. Real 3D works on the
   graphics card; check it with `BambuBar.exe --snapshot <dir>` (`model3d.txt`).
+- The Large widget is drawn twice, from the same numbers: `widget.lua` (the desktop) and `WidgetCard.cs` (the Widgets
+  page). Change both, then `rainmeter/tests/run.sh` (LuaJIT; `pip install lupa` has one).
 - Check against the real printer: `BambuBar.exe --probe <host> <serial> keychain 12` (`keychain` = the saved code).
 
 More detail: [docs/windows.md](docs/windows.md), upstream's guide.

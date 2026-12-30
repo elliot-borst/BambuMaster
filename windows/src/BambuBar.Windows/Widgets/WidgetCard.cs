@@ -135,7 +135,7 @@ public sealed class WidgetCard : FrameworkElement
             DetailFirst = dot >= 0 ? s.Detail[..dot] : s.Detail;
             if (Live && State == "printing" && s.Finish is { } finish) Finish = Fill(s.Strings.Done, finish);
             else if (Live && State == "printing" && DetailFirst.Length > 0 && DetailFirst != s.Layers) Finish = DetailFirst;
-            ActiveSpool = s.Spools.FirstOrDefault(sp => sp.Active);
+            ActiveSpool = s.Units.SelectMany(u => u.Spools).Concat(s.Spools).FirstOrDefault(sp => sp.Active);
             if (Live && State == "preparing" && s.Temps.Count > 0 && Num(s.Temps[0].Value) is { } v && Num(s.Temps[0].Target) is { } target && target > 0)
                 Heat = Math.Clamp(v / target, 0, 1);
             StateColor = Hex(s.StateColor);
@@ -395,7 +395,8 @@ public sealed class WidgetCard : FrameworkElement
         {
             y += 2;
             Text(dc, m.StateLine, St.Line2, colX, y, new() { W = colW, Lines = 2 });
-            if (m.Live)
+            // Large has every spool further down.
+            if (m.Live && !inLarge)
             {
                 var x = colX;
                 foreach (var sp in m.S.Spools.Take(8))
@@ -428,8 +429,95 @@ public sealed class WidgetCard : FrameworkElement
             return;
         }
 
-        // Temperature tiles.
-        var y = rowBottom + 14;
+        if (m.S.Units.Count > 1) DrawUnits(dc, m, DrawSlimTemps(dc, m, rowBottom + 10) + 10);
+        else DrawTempsAndUnit(dc, m, rowBottom + 14);
+
+        // The most severe issue, else the last job.
+        if (m.S.Issue is { } issue)
+        {
+            const double tw = W - 13 - 6;
+            var used = Text(null, issue.Text, St.Foot, P + 19, 0, new() { W = tw, Lines = 2 }).Used;
+            var fy = bottom - used;
+            Text(dc, issue.Text, St.Foot, P + 19, fy, new() { W = tw, Lines = 2 });
+            Icon(dc, "warn", P, fy + 1, 13, Hex(WidgetPalette.Paused));
+        }
+        else if (m.S.LastJob is { } job)
+        {
+            const double fy = bottom - 11.5 * 1.25;
+            var rw = Text(dc, job.Ago, St.FootRight, P + W, fy, new() { Align = TextAlignment.Right }).Width + 8;
+            Text(dc, job.Name, St.Foot, P + 19, fy, new() { W = W - 19 - rw });
+            var ok = job.Outcome == "finished";
+            Icon(dc, ok ? "okCircle" : "xCircle", P, fy + 0.5, 13, Hex(ok ? WidgetPalette.Finished : WidgetPalette.Failed));
+        }
+    }
+
+    /// <summary>Temperatures as one slim row (Large with several AMS units): the glyph and what it is, the value at the
+    /// right; while heating "164° → 220°" takes the label's place. Returns the row's bottom (slimTemps).</summary>
+    private double DrawSlimTemps(DrawingContext dc, Model m, double y)
+    {
+        const double P = 16, tileH = 26;
+        // "Left nozzle" fits beside three digits.
+        double[] widths = [122, 101, 109];
+        var x = P;
+        var temps = m.S.Temps.Take(3).ToList();
+        for (var i = 0; i < temps.Count; i++)
+        {
+            var t = temps[i];
+            var tileW = widths[i];
+            if (i > 0) x += widths[i - 1] + 8;
+            dc.DrawRoundedRectangle(Brush(Tile), null, new Rect(x, y, tileW, tileH), 9, 9);
+            Icon(dc, t.Kind, x + 8, y + 8, 10, t.Target is null ? SecondaryIcon : Hex(t.Color), t.Target is null ? SecondaryAlpha : 1);
+            var heating = Num(t.Value) is { } tv && Num(t.Target) is { } tt && Math.Abs(tv - tt) > 2;
+            var text = heating ? $"{t.Value} → {t.Target}" : t.Value;
+            var (used, w, _) = Text(null, text, St.TileSmall, 0, 0, new());
+            Text(dc, text, St.TileSmall, x + tileW - 8, y + (tileH - used) / 2, new() { Align = TextAlignment.Right });
+            if (heating) continue;
+            var lw = tileW - 8 - 12 - w - 4 - 8;
+            var lu = Text(null, t.Label, St.TileLabel, 0, 0, new() { W = lw }).Used;
+            Text(dc, t.Label, St.TileLabel, x + 20, y + (tileH - lu) / 2, new() { W = lw });
+        }
+        return y + tileH;
+    }
+
+    /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and
+    /// percent left (unitGrid).</summary>
+    private void DrawUnits(DrawingContext dc, Model m, double y)
+    {
+        const double P = 16, W = 348, gap = 12, unitW = (W - gap) / 2;
+        var slot = 0;
+        for (var u = 0; u < Math.Min(4, m.S.Units.Count); u++)
+        {
+            var unit = m.S.Units[u];
+            var ux = P + u % 2 * (unitW + gap);
+            var uy = y + u / 2 * 76;
+            double hw = 0;
+            if (unit.Humidity is { } humidity)
+            {
+                var (hu, w, _) = Text(dc, humidity, St.AmsHum, ux + unitW, uy, new() { Align = TextAlignment.Right });
+                Icon(dc, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SecondaryIcon, SecondaryAlpha);
+                hw = w + 13 + 6;
+            }
+            var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 3;
+            var spools = unit.Spools.Take(8).ToList();
+            var colW = unitW / Math.Max(spools.Count, 4);
+            var d = Math.Min(24, colW - 3);
+            for (var i = 0; i < spools.Count; i++)
+            {
+                if (++slot > 16) return;
+                var sp = spools[i];
+                var cx = ux + (i + 0.5) * colW;
+                Spool(dc, cx - d / 2, y1, d, sp, active: m.Active && sp.Active);
+                var ay = y1 + d + 1;
+                var used = Text(dc, sp.Remain, St.UnitAmt, cx, ay, new() { Align = TextAlignment.Center, W = colW }).Used;
+                Text(dc, sp.Name, St.UnitMat, cx, ay + used, new() { Align = TextAlignment.Center, W = colW });
+            }
+        }
+    }
+
+    /// <summary>One AMS unit: temperature tiles, then the unit with large spools.</summary>
+    private void DrawTempsAndUnit(DrawingContext dc, Model m, double y)
+    {
+        const double P = 16, W = 348;
         var temps = m.S.Temps.Take(3).ToList();
         const double tileW = (W - 8 * 2) / 3, tileH = 7 + 11 * 1.25 + 2 + 19 * 1.15 + 7;
         for (var i = 0; i < temps.Count; i++)
@@ -473,24 +561,6 @@ public sealed class WidgetCard : FrameworkElement
                 Text(dc, sp.Amount, St.SpoolAmt, x + colW / 2, my + mu + 3, new() { Align = TextAlignment.Center, W = colW - 2 });
             }
         }
-
-        // The most severe issue, else the last job.
-        if (m.S.Issue is { } issue)
-        {
-            const double tw = W - 13 - 6;
-            var used = Text(null, issue.Text, St.Foot, P + 19, 0, new() { W = tw, Lines = 2 }).Used;
-            var fy = bottom - used;
-            Text(dc, issue.Text, St.Foot, P + 19, fy, new() { W = tw, Lines = 2 });
-            Icon(dc, "warn", P, fy + 1, 13, Hex(WidgetPalette.Paused));
-        }
-        else if (m.S.LastJob is { } job)
-        {
-            const double fy = bottom - 11.5 * 1.25;
-            var rw = Text(dc, job.Ago, St.FootRight, P + W, fy, new() { Align = TextAlignment.Right }).Width + 8;
-            Text(dc, job.Name, St.Foot, P + 19, fy, new() { W = W - 19 - rw });
-            var ok = job.Outcome == "finished";
-            Icon(dc, ok ? "okCircle" : "xCircle", P, fy + 0.5, 13, Hex(ok ? WidgetPalette.Finished : WidgetPalette.Failed));
-        }
     }
 
     // MARK: Text (View:text)
@@ -531,6 +601,9 @@ public sealed class WidgetCard : FrameworkElement
         public static readonly TextStyle AmsHum = new(false, 11, 500, Secondary: true);
         public static readonly TextStyle SpoolMat = new(false, 11, 600);
         public static readonly TextStyle SpoolAmt = new(true, 10.5, 600, Secondary: true);
+        public static readonly TextStyle UnitMat = new(false, 9.5, 500, Secondary: true);
+        public static readonly TextStyle UnitAmt = new(true, 11.5, 700, Lh: 1.2);
+        public static readonly TextStyle TileSmall = new(true, 13, 600, Lh: 1.2);
         public static readonly TextStyle Foot = new(false, 11.5, 500);
         public static readonly TextStyle FootRight = new(false, 11.5, 500, Secondary: true);
         public static readonly TextStyle Info = new(false, 12, 400, Secondary: true, Lh: 1.35);

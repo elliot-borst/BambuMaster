@@ -56,7 +56,7 @@ T.test("a newer contract asks for an update", function()
 	s.v = 2
 	local m = BB.model(s, s.savedAt)
 	T.eq(m.live, false)
-	T.eq(m.headline, "Update Bambu Bar")
+	T.eq(m.headline, "Update BambuMaster")
 end)
 
 T.done()
