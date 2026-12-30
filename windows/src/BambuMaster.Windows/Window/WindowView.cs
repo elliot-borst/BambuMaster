@@ -52,6 +52,9 @@ public sealed class WindowView : Border, IDisposable
     private readonly HashSet<PrinterSession> _watched = [];
     private readonly Dictionary<AppPage, NavItem> _nav = [];
     private WindowContext _ctx = null!;
+    /// <summary>The width of a page that scrolls.</summary>
+    private const double ReadingWidth = 860;
+
     private Border _pageHost = null!;
     private ScrollViewer _scroller = null!;
     private Region _picker = null!;
@@ -290,7 +293,7 @@ public sealed class WindowView : Border, IDisposable
     /// layer it tinted everything pink or green): the printer card carries the state, with a glow behind the printer.</summary>
     private FrameworkElement Layer()
     {
-        _pageHost = new Border { MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _pageHost = new Border { MaxWidth = ReadingWidth, HorizontalAlignment = HorizontalAlignment.Stretch };
         _scroller = new ScrollViewer
         {
             Content = new Border { Padding = new Thickness(28, 24, 28, 28), Child = _pageHost },
@@ -381,8 +384,11 @@ public sealed class WindowView : Border, IDisposable
             {
                 _page = make();
                 _pageRoot = _page.Build();
+                if (_page.FillsWindow) _pageRoot = new FitBox { Child = _pageRoot };
             }
             _pageHost.Child = _pageRoot;
+            _pageHost.MaxWidth = _page.FillsWindow ? double.PositiveInfinity : ReadingWidth;
+            _scroller.VerticalScrollBarVisibility = _page.FillsWindow ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             _scroller.ScrollToTop();
             AutomationProperties.SetName(_layer, Section == AppPage.Fleet && !_store.HasMultiplePrinters ? AppPage.Printer.Title() : Section.Title());
         }

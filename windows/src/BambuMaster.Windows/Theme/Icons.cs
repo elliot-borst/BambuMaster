@@ -66,7 +66,7 @@ public static class Icons
     public const string Pin = "";
     public const string Pinned = "";
 
-    public enum Vector { Flame, HeatWaves, Thermometer, Fan, Bulb, BulbLit }
+    public enum Vector { Flame, HeatWaves, Thermometer, Fan, Bulb, BulbLit, Drop, Sun }
 
     /// <summary>A font icon. Decorative: screen readers skip it (the control around it carries the name).</summary>
     public static TextBlock Glyph(string glyph, double size, string? brushKey = ThemeKeys.TextSecondary, Brush? brush = null)
@@ -115,6 +115,13 @@ public static class Icons
                 }
                 Fill(blades);
                 Fill(new EllipseGeometry(new Point(8, 8), 1.5, 1.5));
+                break;
+            // The widgets' humidity and drying.
+            case Vector.Drop:
+                Fill(Geometry.Parse("M7.65 1.15C7.84 0.95 8.16 0.95 8.35 1.15C8.62 1.41 9.76 2.60 10.85 4.15C11.92 5.68 13 7.67 13 9.5C13 11.28 12.42 12.66 11.48 13.61C10.55 14.54 9.29 15 8 15C6.71 15 5.45 14.54 4.52 13.61C3.58 12.66 3 11.28 3 9.5C3 7.67 4.08 5.68 5.15 4.15C6.24 2.60 7.38 1.41 7.65 1.15Z"));
+                break;
+            case Vector.Sun:
+                Fill(Geometry.Parse("M8 4.7C9.82 4.7 11.3 6.18 11.3 8C11.3 9.82 9.82 11.3 8 11.3C6.18 11.3 4.7 9.82 4.7 8C4.7 6.18 6.18 4.7 8 4.7ZM7.25 3.1L7.25 1.25C7.25 0.25 8.75 0.25 8.75 1.25L8.75 3.1ZM10.93 4L12.24 2.7C12.95 1.99 14.01 3.05 13.3 3.76L12 5.07ZM12.9 7.25L14.75 7.25C15.75 7.25 15.75 8.75 14.75 8.75L12.9 8.75ZM12 10.93L13.3 12.24C14.01 12.95 12.95 14.01 12.24 13.3L10.93 12ZM8.75 12.9L8.75 14.75C8.75 15.75 7.25 15.75 7.25 14.75L7.25 12.9ZM5.07 12L3.76 13.3C3.05 14.01 1.99 12.95 2.7 12.24L4 10.93ZM3.1 8.75L1.25 8.75C0.25 8.75 0.25 7.25 1.25 7.25L3.1 7.25ZM4 5.07L2.7 3.76C1.99 3.05 3.05 1.99 3.76 2.7L5.07 4Z"));
                 break;
             case Vector.Bulb or Vector.BulbLit:
                 var bulb = Geometry.Parse("M5.8,10.6 C4.4,9.6 3.6,8.2 3.6,6.6 A4.4,4.4 0 0 1 12.4,6.6 C12.4,8.2 11.6,9.6 10.2,10.6 L10.2,11.8 L5.8,11.8 Z");

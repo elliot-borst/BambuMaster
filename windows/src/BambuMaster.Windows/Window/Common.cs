@@ -134,9 +134,52 @@ internal abstract class Page(WindowContext ctx) : IDisposable
     protected WindowContext Ctx { get; } = ctx;
     protected PrinterStore Store => Ctx.Store;
 
+    /// <summary>The page uses the whole window and never scrolls (<see cref="FitBox"/>).</summary>
+    public virtual bool FillsWindow => false;
+
     public abstract FrameworkElement Build();
     public virtual void Refresh() { }
     public virtual void Dispose() { }
+}
+
+/// <summary>Gives a page the room there is. When that's less than the page needs (a small window), the page is drawn
+/// smaller as a whole instead of scrolling.</summary>
+internal sealed class FitBox : Decorator
+{
+    /// <summary>The narrowest a page is laid out; below it, it shrinks.</summary>
+    private const double DesignWidth = 1500;
+
+    private double _scale = 1;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        if (Child is not { } child) return default;
+        if (double.IsInfinity(available.Width) || double.IsInfinity(available.Height))
+        {
+            _scale = 1;
+            child.Measure(available);
+            return child.DesiredSize;
+        }
+        _scale = Math.Min(1, available.Width / DesignWidth);
+        // Smaller also means wider, which can need less height (text wraps less): close in on the scale that fits.
+        for (var i = 0; i < 4; i++)
+        {
+            child.Measure(new Size(available.Width / _scale, double.PositiveInfinity));
+            var needed = child.DesiredSize.Height * _scale;
+            if (needed <= available.Height + 0.5) break;
+            _scale *= available.Height / needed;
+        }
+        child.Measure(new Size(available.Width / _scale, available.Height / _scale));
+        return available;
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        if (Child is not { } child) return final;
+        child.RenderTransform = _scale < 1 ? new ScaleTransform(_scale, _scale) : Transform.Identity;
+        child.Arrange(new Rect(0, 0, final.Width / _scale, final.Height / _scale));
+        return final;
+    }
 }
 
 /// <summary>A part of a page rebuilt only when its key changes.</summary>

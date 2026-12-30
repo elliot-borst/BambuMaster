@@ -165,21 +165,24 @@ public sealed class MainWindow : Window
         Frame? frame;
         try { frame = _settings.Get<Frame>(WindowSettings.Frame); }
         catch (Exception e) when (e is JsonException or NotSupportedException) { frame = null; }
-        if (frame is null || frame.Width <= 0 || frame.Height <= 0) return;
-        var width = Math.Max(frame.Width, MinWidth);
-        var height = Math.Max(frame.Height, MinHeight);
-        var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-        var title = new Rect(frame.Left + 40, frame.Top, Math.Max(1, width - 80), WindowView.DefaultTitleHeight);
-        Width = width;
-        Height = height;
-        if (screen.IntersectsWith(title))
+        if (frame is { Width: > 0, Height: > 0 })
         {
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Left = frame.Left;
-            Top = frame.Top;
+            var width = Math.Max(frame.Width, MinWidth);
+            var height = Math.Max(frame.Height, MinHeight);
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            var title = new Rect(frame.Left + 40, frame.Top, Math.Max(1, width - 80), WindowView.DefaultTitleHeight);
+            Width = width;
+            Height = height;
+            if (screen.IntersectsWith(title))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = frame.Left;
+                Top = frame.Top;
+            }
         }
-        if (frame.Maximized) WindowState = WindowState.Maximized;
+        // It always opens maximized (owner, 2026-12-30); the saved frame says on which screen, and the size it restores to.
+        WindowState = WindowState.Maximized;
     }
 
     private void SaveFrame()
