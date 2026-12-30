@@ -79,7 +79,11 @@ public sealed record WidgetState
         /// <summary>"left" or "right" for a nozzle of a two-nozzle printer.</summary>
         public string? Side { get; init; }
     }
-    public sealed record AmsHeader(string Title, string? Humidity);
+    public sealed record AmsHeader(string Title, string? Humidity)
+    {
+        /// <summary>Time left while the unit dries its filament ("3h 20m"), else null.</summary>
+        public string? Drying { get; init; }
+    }
     public sealed record SpoolView(string Label, string Color, IReadOnlyList<string> Colors, string Name, string Amount,
         double? Fraction, bool Active, bool Empty, string Tooltip)
     {
@@ -96,6 +100,8 @@ public sealed record WidgetState
     {
         /// <summary>The printer's id for the unit, which a drag on the widget sends back (<c>--ams-order</c>).</summary>
         public int? Id { get; init; }
+        /// <summary>Time left while the unit dries its filament ("3h 20m"), else null.</summary>
+        public string? Drying { get; init; }
     }
     public sealed record IssueView(string Text, string Severity);
     public sealed record OfflineView(string Caption, string Headline, string StateLine, string Detail, string Info);
@@ -305,7 +311,11 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
                 Grams = sp.GramsLeft is { } g ? Format.Grams(g) : null,
                 Type = sp.IsLoaded ? sp.DisplayName : null,
                 ColorName = sp.IsLoaded && sp.ColorName is { Length: > 0 } colorName ? colorName : null,
-            }).ToList()) { Id = u.Id }).ToList();
+            }).ToList())
+            {
+                Id = u.Id,
+                Drying = u.DryingMinutesLeft > 0 ? Format.Duration(u.DryingMinutesLeft) : null,
+            }).ToList();
 
         var active = status?.ActiveSpool;
         var issue = status?.MostSevereIssue;
@@ -348,7 +358,7 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             EndsAt = status?.EstimatedEnd?.ToUnixTimeSeconds(), RemainingMinutes = status?.RemainingMinutes ?? 0,
             Layers = layers, Layer = status?.Layer ?? 0, TotalLayers = status?.TotalLayers ?? 0,
             Temps = temps,
-            Ams = units.Count == 0 ? null : new(units[0].Title, units[0].Humidity),
+            Ams = units.Count == 0 ? null : new(units[0].Title, units[0].Humidity) { Drying = units[0].Drying },
             Spools = units.Count == 0 ? [] : units[0].Spools,
             Units = units,
             ActiveSpoolLine = active is { IsLoaded: true } ? $"{active.DisplayName} · {active.SlotName}" : null,

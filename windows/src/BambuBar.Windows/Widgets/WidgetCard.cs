@@ -561,13 +561,8 @@ public sealed class WidgetCard : FrameworkElement
             var unit = m.S.Units[u];
             var ux = P + u % 2 * (unitW + gap);
             var uy = top + pad + u / 2 * (unitH + pad);
-            double hw = 0;
-            if (unit.Humidity is { } humidity)
-            {
-                var (hu, w, _) = Text(dc, humidity, St.AmsHum, ux + unitW, uy, new() { Align = TextAlignment.Right });
-                Icon(dc, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SecondaryIcon, SecondaryAlpha);
-                hw = w + 13 + 6;
-            }
+            var hw = DrawUnitStatus(dc, unit.Humidity, unit.Drying, ux + unitW, uy);
+            if (hw > 0) hw += 6;
             var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 6;
             var spools = unit.Spools.Take(8).ToList();
             // Four slots fill the unit with two lines each; a rack's seven get one line.
@@ -602,6 +597,18 @@ public sealed class WidgetCard : FrameworkElement
         }
     }
 
+    /// <summary>The right end of a unit's title row: its humidity, or while it dries an orange sun and the time left
+    /// (unitStatus). Returns the width used.</summary>
+    private double DrawUnitStatus(DrawingContext dc, string? humidity, string? drying, double right, double y)
+    {
+        if ((drying ?? humidity) is not { } text) return 0;
+        var dry = drying is not null;
+        var (h, w, _) = Text(dc, text, St.AmsHum, right, y, new() { Align = TextAlignment.Right, Color = dry ? DryingColor : null });
+        double size = dry ? 12 : 10;
+        Icon(dc, dry ? "sun" : "drop", right - w - size - 3, y + (h - size) / 2, size, dry ? DryingColor : SecondaryIcon, dry ? 1 : SecondaryAlpha);
+        return w + size + 3;
+    }
+
     /// <summary>One AMS unit: temperature tiles, then the unit with large spools.</summary>
     private void DrawTempsAndUnit(DrawingContext dc, Model m, double y)
     {
@@ -630,11 +637,7 @@ public sealed class WidgetCard : FrameworkElement
         if (m.S.Ams is { } ams && m.S.Spools.Count > 0)
         {
             var hu = Text(dc, ams.Title, St.AmsTitle, P, y, new() { W = W - 60 }).Used;
-            if (ams.Humidity is { } humidity)
-            {
-                var w = Text(dc, humidity, St.AmsHum, P + W, y, new() { Align = TextAlignment.Right }).Width;
-                Icon(dc, "drop", P + W - w - 13, y + (hu - 10) / 2, 10, SecondaryIcon, SecondaryAlpha);
-            }
+            DrawUnitStatus(dc, ams.Humidity, ams.Drying, P + W, y);
             y += hu + 9;
             var spools = m.S.Spools.Take(9).ToList();
             var colW = W / Math.Max(1, spools.Count);
@@ -931,6 +934,7 @@ public sealed class WidgetCard : FrameworkElement
         ["chamber"] = new(G("M4.5 3.5C4.5 1.84 5.84 0.5 7.5 0.5C9.16 0.5 10.5 1.84 10.5 3.5L10.5 8.85C11.12 9.56 11.5 10.49 11.5 11.5C11.5 13.71 9.71 15.5 7.5 15.5C5.29 15.5 3.5 13.71 3.5 11.5C3.5 10.49 3.88 9.56 4.5 8.85V3.5ZM7.5 2C6.67 2 6 2.67 6 3.5V9.47L5.77 9.70C5.29 10.15 5 10.79 5 11.5C5 12.88 6.12 14 7.5 14C8.88 14 10 12.88 10 11.5C10 10.79 9.71 10.15 9.23 9.70L9 9.47L9 3.5C9 2.67 8.33 2 7.5 2ZM8 6C8 5.72 7.78 5.5 7.5 5.5C7.22 5.5 7 5.72 7 6V10.09C6.42 10.29 6 10.85 6 11.5C6 12.33 6.67 13 7.5 13C8.33 13 9 12.33 9 11.5C9 10.85 8.58 10.29 8 10.09V6Z"), 16),
         ["fan"] = new(Frozen(Fan()), 16),
         ["drop"] = new(G("M7.65 1.15C7.84 0.95 8.16 0.95 8.35 1.15C8.62 1.41 9.76 2.60 10.85 4.15C11.92 5.68 13 7.67 13 9.5C13 11.28 12.42 12.66 11.48 13.61C10.55 14.54 9.29 15 8 15C6.71 15 5.45 14.54 4.52 13.61C3.58 12.66 3 11.28 3 9.5C3 7.67 4.08 5.68 5.15 4.15C6.24 2.60 7.38 1.41 7.65 1.15Z"), 16),
+        ["sun"] = new(G("M8 4.7C9.82 4.7 11.3 6.18 11.3 8C11.3 9.82 9.82 11.3 8 11.3C6.18 11.3 4.7 9.82 4.7 8C4.7 6.18 6.18 4.7 8 4.7ZM7.25 3.1L7.25 1.25C7.25 0.25 8.75 0.25 8.75 1.25L8.75 3.1ZM10.93 4L12.24 2.7C12.95 1.99 14.01 3.05 13.3 3.76L12 5.07ZM12.9 7.25L14.75 7.25C15.75 7.25 15.75 8.75 14.75 8.75L12.9 8.75ZM12 10.93L13.3 12.24C14.01 12.95 12.95 14.01 12.24 13.3L10.93 12ZM8.75 12.9L8.75 14.75C8.75 15.75 7.25 15.75 7.25 14.75L7.25 12.9ZM5.07 12L3.76 13.3C3.05 14.01 1.99 12.95 2.7 12.24L4 10.93ZM3.1 8.75L1.25 8.75C0.25 8.75 0.25 7.25 1.25 7.25L3.1 7.25ZM4 5.07L2.7 3.76C1.99 3.05 3.05 1.99 3.76 2.7L5.07 4Z"), 16),
         ["check"] = new(G("M8.5 16.59L4.71 12.79C4.32 12.40 3.68 12.40 3.29 12.79C2.90 13.18 2.90 13.82 3.29 14.21L7.79 18.71C8.18 19.10 8.82 19.10 9.21 18.71L20.21 7.71C20.60 7.32 20.60 6.68 20.21 6.29C19.82 5.90 19.18 5.90 18.79 6.29L8.5 16.59Z"), 24),
         ["cross"] = new(G("M4.29 4.29C4.68 3.90 5.32 3.90 5.71 4.29L12 10.59L18.29 4.29C18.68 3.90 19.32 3.90 19.71 4.29C20.10 4.68 20.10 5.32 19.71 5.71L13.42 12L19.71 18.29C20.10 18.68 20.10 19.32 19.71 19.71C19.32 20.10 18.68 20.10 18.29 19.71L12 13.42L5.71 19.71C5.32 20.10 4.68 20.10 4.29 19.71C3.90 19.32 3.90 18.68 4.29 18.29L10.59 12L4.29 5.71C3.90 5.32 3.90 4.68 4.29 4.29Z"), 24),
         ["bang"] = new(G("M12 2C9.86 2 8.13 3.74 8.13 5.88C8.13 8.80 9.33 12.43 9.94 14.08C10.26 14.95 11.10 15.50 12 15.50C12.91 15.50 13.74 14.96 14.06 14.08C14.67 12.44 15.88 8.83 15.88 5.88C15.88 3.74 14.14 2 12 2ZM12 17C10.62 17 9.5 18.12 9.5 19.50C9.5 20.88 10.62 22 12 22C13.38 22 14.50 20.88 14.50 19.50C14.50 18.12 13.38 17 12 17Z"), 24),
@@ -991,6 +995,7 @@ public sealed class WidgetCard : FrameworkElement
     private static readonly Color SecondaryText = Color.FromArgb(0x9E, 0xEB, 0xEB, 0xF5);
     private static readonly Color SecondaryIcon = Color.FromRgb(0xEB, 0xEB, 0xF5);
     private const double SecondaryAlpha = 0.62;
+    private static readonly Color DryingColor = Color.FromRgb(0xFF, 0x9F, 0x0A);
     private static readonly Color Tile = Color.FromArgb(0x12, 255, 255, 255);
     private static readonly Color Track = Color.FromArgb(0x1A, 255, 255, 255);
 

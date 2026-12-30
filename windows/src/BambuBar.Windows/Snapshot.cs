@@ -292,7 +292,7 @@ public static class Snapshot
                 ],
                 Units = [.. "ABCD".Select((letter, u) => one with
                 {
-                    Title = $"AMS 2 Pro {letter}",
+                    Title = $"AMS 2 Pro {letter}", Drying = u == 1 ? Format.Duration(680) : null,
                     Spools = [.. one.Spools.Select((sp, i) => sp with { Grams = i == 3 ? null : Format.Grams(1000 - 60 * (4 * u + i)), Type = i == 1 ? "PETG Basic" : "PLA Matte", ColorName = i == 3 ? null : new[] { "Sunflower Yellow", "Mistletoe Green", "Desert Tan" }[i % 3], Remain = $"{100 - 6 * (4 * u + i)}%", Fraction = 1 - 0.06 * (4 * u + i), Active = u == 0 && sp.Active })],
                 })],
             }, first.Art));
