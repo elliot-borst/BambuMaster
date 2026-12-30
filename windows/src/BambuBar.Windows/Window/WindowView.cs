@@ -29,8 +29,8 @@ namespace BambuBar.AppWindow;
 public sealed class WindowView : Border, IDisposable
 {
     /// <summary>The strip at the top that is the window's caption (drag, double-click, Windows' own buttons): 40 until
-    /// the window measures Windows' caption buttons and matches their height (MainWindow.FitCaption), so the buttons,
-    /// the app's name fits on it.</summary>
+    /// the window measures Windows' caption buttons and matches their height (MainWindow.FitCaption), so the buttons
+    /// and the app's name share one line.</summary>
     public const double DefaultTitleHeight = 40;
     private double _titleHeight = DefaultTitleHeight;
     private RowDefinition? _titleRow;
