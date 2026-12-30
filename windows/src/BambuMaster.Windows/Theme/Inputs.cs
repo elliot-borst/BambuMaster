@@ -8,8 +8,7 @@ using System.Windows.Media;
 namespace BambuMaster.Theme;
 
 /// <summary>
-/// Windows 11's toggle switch: a 40 × 20 pill, outlined with a small knob when off,
-/// filled with the accent and a white knob when on. A ToggleButton underneath, so screen readers get the toggle
+/// The app's switch: a 40 × 22 pill, grey when off, filled with the gradient when on. A ToggleButton underneath, so screen readers get the toggle
 /// pattern and Space flips it.
 /// </summary>
 public sealed class ToggleSwitch : ToggleButton
@@ -17,7 +16,7 @@ public sealed class ToggleSwitch : ToggleButton
     public static readonly DependencyProperty OnFillProperty = Brushed(nameof(OnFill));
     public static readonly DependencyProperty OffFillProperty = Brushed(nameof(OffFill));
     public static readonly DependencyProperty StrokeProperty = Brushed(nameof(Stroke));
-    public static readonly DependencyProperty KnobOnProperty = Brushed(nameof(KnobOn));
+    public static readonly DependencyProperty KnobProperty = Brushed(nameof(Knob));
 
     private static DependencyProperty Brushed(string name) => DependencyProperty.Register(name, typeof(Brush), typeof(ToggleSwitch),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -28,14 +27,14 @@ public sealed class ToggleSwitch : ToggleButton
     {
         Template = Empty;
         Width = 40;
-        Height = 20;
+        Height = 22;
         Cursor = Cursors.Hand;
         VerticalAlignment = VerticalAlignment.Center;
         SetResourceReference(OnFillProperty, ThemeKeys.AccentFill);
-        SetResourceReference(OffFillProperty, WindowKeys.OffFill);
-        SetResourceReference(StrokeProperty, WindowKeys.StrongStroke);
-        SetResourceReference(KnobOnProperty, ThemeKeys.TextOnAccent);
-        FocusVisualStyle = Chrome.FocusVisual(new CornerRadius(10));
+        SetResourceReference(OffFillProperty, WindowKeys.SwitchOff);
+        SetResourceReference(StrokeProperty, WindowKeys.SwitchStroke);
+        SetResourceReference(KnobProperty, WindowKeys.SwitchKnob);
+        FocusVisualStyle = Chrome.FocusVisual(new CornerRadius(11));
         Checked += (_, _) => InvalidateVisual();
         Unchecked += (_, _) => InvalidateVisual();
         IsEnabledChanged += (_, _) => { Opacity = IsEnabled ? 1 : 0.4; InvalidateVisual(); };
@@ -44,7 +43,7 @@ public sealed class ToggleSwitch : ToggleButton
     public Brush? OnFill { get => (Brush?)GetValue(OnFillProperty); set => SetValue(OnFillProperty, value); }
     public Brush? OffFill { get => (Brush?)GetValue(OffFillProperty); set => SetValue(OffFillProperty, value); }
     public Brush? Stroke { get => (Brush?)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
-    public Brush? KnobOn { get => (Brush?)GetValue(KnobOnProperty); set => SetValue(KnobOnProperty, value); }
+    public Brush? Knob { get => (Brush?)GetValue(KnobProperty); set => SetValue(KnobProperty, value); }
 
     /// <summary>A switch named for screen readers (the row's title), on or off.</summary>
     public static ToggleSwitch For(string name, bool on, Action<bool> changed)
@@ -76,13 +75,12 @@ public sealed class ToggleSwitch : ToggleButton
         var r = rect.Height / 2;
         if (on) dc.DrawRoundedRectangle(OnFill, null, new Rect(0, 0, Width, Height), Height / 2, Height / 2);
         else dc.DrawRoundedRectangle(OffFill, new Pen(Stroke, 1), rect, r, r);
-        // The knob grows on hover and stretches while pressed, as Windows' does.
-        var knob = IsPressed ? 7 : IsMouseOver ? 7 : 6;
+        // The knob stretches while pressed, as Windows' does.
+        const int knob = 8;
         var stretch = IsPressed ? 3 : 0;
         var cy = Height / 2;
-        var cx = on ? Width - 10 - stretch / 2.0 : 10 + stretch / 2.0;
-        var brush = on ? KnobOn : Stroke;
-        dc.DrawRoundedRectangle(brush, null, new Rect(cx - knob - stretch / 2.0, cy - knob, 2 * knob + stretch, 2 * knob), knob, knob);
+        var cx = on ? Width - 11 - stretch / 2.0 : 11 + stretch / 2.0;
+        dc.DrawRoundedRectangle(Knob, null, new Rect(cx - knob - stretch / 2.0, cy - knob, 2 * knob + stretch, 2 * knob), knob, knob);
     }
 }
 
@@ -166,8 +164,6 @@ public sealed class RadioOption : RadioButton
 /// plain TextBox (or PasswordBox for access codes).</summary>
 public sealed class TextField : Border
 {
-    private readonly Border _underline = new() { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(0, 0, 4, 4) };
-
     public TextBox? Box { get; }
     public PasswordBox? Secret { get; }
 
@@ -178,7 +174,6 @@ public sealed class TextField : Border
         Width = width;
         MinHeight = 32;
         SnapsToDevicePixels = true;
-        SetResourceReference(BorderBrushProperty, ThemeKeys.ControlStroke);
         Control input;
         if (secret)
         {
@@ -222,7 +217,6 @@ public sealed class TextField : Border
             host.Children.Add(watermark);
         }
         host.Children.Add(input);
-        host.Children.Add(_underline);
         Child = host;
         IsKeyboardFocusWithinChanged += (_, _) => Paint();
         Paint();
@@ -270,7 +264,6 @@ public sealed class TextField : Border
     {
         var focused = IsKeyboardFocusWithin;
         SetResourceReference(BackgroundProperty, focused ? WindowKeys.FieldFocused : WindowKeys.FieldFill);
-        _underline.Height = focused ? 2 : 1;
-        _underline.SetResourceReference(BackgroundProperty, focused ? ThemeKeys.AccentFill : WindowKeys.StrongStroke);
+        SetResourceReference(BorderBrushProperty, focused ? ThemeKeys.TextLink : ThemeKeys.ControlStroke);
     }
 }

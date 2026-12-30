@@ -82,7 +82,7 @@ internal sealed class IssueSection : PanelSection, IDisposable
         _ignore = new ChromeButton { Padding = new Thickness(5, 1, 5, 2), Margin = new Thickness(2, 0, 0, 0) };
         _ignore.Content = Ui.Text(Loc.T("Ignore"), Ramp.Caption, FontWeights.SemiBold, ThemeKeys.TextLink);
         AutomationProperties.SetName(_ignore, Loc.T("Ignore"));
-        Ui.Tip(_ignore, Loc.T("Never show this code for this printer. You can show it again at the bottom of the Printer page."));
+        Ui.Tip(_ignore, Loc.T("Never show this code for this printer. You can show it again in the printer's settings on the Printer page."));
         _ignore.Click += (_, _) => { if (_issue is { } issue && Store.Current is { } session) Store.Ignore(issue, session.Id); };
         // The code stays on one line; in the narrow panel, with a long code or translation, the links wrap under it.
         var codeRow = new WrapPanel
@@ -250,9 +250,11 @@ internal sealed class CameraSection : PanelSection
 internal sealed class TemperatureSection : PanelSection
 {
     private readonly Grid _root = new();
+    private readonly int _perRow;
     private string _key = "";
 
-    public TemperatureSection(PanelContext ctx) : base(ctx) { }
+    /// <param name="perRow">Tiles side by side; the window has them in two rows.</param>
+    public TemperatureSection(PanelContext ctx, int perRow = 4) : base(ctx) => _perRow = perRow;
 
     public override FrameworkElement Root => _root;
 
@@ -296,11 +298,19 @@ internal sealed class TemperatureSection : PanelSection
         _key = key;
         _root.Children.Clear();
         _root.ColumnDefinitions.Clear();
+        _root.RowDefinitions.Clear();
         for (var i = 0; i < tiles.Count; i++)
         {
-            if (i > 0) _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Metrics.Gap) });
-            _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            _root.Children.Add(Ui.At(Build(tiles[i]), i * 2));
+            var (column, row) = (i % _perRow, i / _perRow);
+            if (row == 0)
+            {
+                if (i > 0) _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Metrics.Gap) });
+                _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+            if (column == 0) _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var tile = Build(tiles[i]);
+            tile.Margin = new Thickness(0, row == 0 ? 0 : Metrics.Gap, 0, 0);
+            _root.Children.Add(Ui.At(tile, column * 2, row));
         }
     }
 
@@ -433,6 +443,7 @@ internal sealed class FilamentSection : PanelSection
     private readonly Border _root;
     private readonly ScrollViewer? _scroller;
     private readonly Stack _units = new() { Spacing = 9 };
+    private readonly double _swatch = Metrics.Swatch;
     private string _key = "";
     private FrameworkElement? _activeUnit;
     private bool _scrollPending;
@@ -453,6 +464,14 @@ internal sealed class FilamentSection : PanelSection
         {
             _root = Ui.Card(_units, Metrics.Card, new Thickness(12));
         }
+    }
+
+    /// <summary>For the inside of a card in the window: no card of its own, larger spools, more room between units.</summary>
+    public FilamentSection(PanelContext ctx, double swatch, double spacing) : base(ctx)
+    {
+        _swatch = swatch;
+        _units.Spacing = spacing;
+        _root = new Border { Child = _units };
     }
 
     public override FrameworkElement Root => _root;
@@ -493,7 +512,7 @@ internal sealed class FilamentSection : PanelSection
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
                 row.Children.Add(Ui.At(e, columns++));
             }
-            var swatchSize = unit.Spools.Count > 6 ? 30 : Metrics.Swatch;
+            var swatchSize = unit.Spools.Count > 6 ? 30 : _swatch;
             foreach (var spool in unit.Spools) Add(Column(spool, spool.Id == activeId, swatchSize), new GridLength(1, GridUnitType.Star));
             if (unit == s.Ams[^1] && ext is not null)
             {
@@ -510,7 +529,7 @@ internal sealed class FilamentSection : PanelSection
         {
             _units.Children.Add(Ui.SectionLabel(Loc.T("External spool"), null));
             var row = Ui.Columns("*", "*", "*", "*");
-            row.Children.Add(Ui.At(Column(ext, ext.Id == activeId), 0));
+            row.Children.Add(Ui.At(Column(ext, ext.Id == activeId, _swatch), 0));
             _units.Children.Add(row);
         }
     }
@@ -525,7 +544,7 @@ internal sealed class FilamentSection : PanelSection
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
-    private FrameworkElement Column(Spool spool, bool active, double swatchSize = Metrics.Swatch)
+    private FrameworkElement Column(Spool spool, bool active, double swatchSize)
     {
         var swatch = new Grid { Width = swatchSize, Height = swatchSize, HorizontalAlignment = HorizontalAlignment.Center };
         swatch.Children.Add(new SpoolSwatch(spool, swatchSize));
@@ -608,10 +627,8 @@ internal sealed class ControlsSection : PanelSection
         var paused = s.State == JobState.Paused;
 
         _pause.Look = paused ? ButtonLook.Accent : ButtonLook.Standard;
-        // White on the green gradient, in Bambu Glass; elsewhere the text that reads on the accent.
-        var macWhite = Ctx.Dark && AppTheme.IsGlass && AppTheme.AccentChoice == AccentChoice.Bambu;
         _pause.Content = Label(locked ? Icons.Lock : paused ? Icons.Play : Icons.Pause, paused ? Loc.T("Resume") : Loc.T("Pause"),
-            paused ? (macWhite ? Brushes.White : Ctx.Brush(ThemeKeys.TextOnAccent)) : Ctx.Brush(ThemeKeys.TextPrimary));
+            paused ? Ctx.Brush(ThemeKeys.TextOnAccent) : Ctx.Brush(ThemeKeys.TextPrimary));
         AutomationProperties.SetName(_pause, paused ? Loc.T("Resume") : Loc.T("Pause"));
         Ui.Tip(_pause, lockedHelp ?? (paused ? Loc.T("Resume the print") : Loc.T("Pause the print")));
 

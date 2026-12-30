@@ -348,7 +348,8 @@ public sealed class CameraPlayer : Border, ICameraViewer
     }
 }
 
-/// <summary>Full width of whatever holds it, as tall as the picture's aspect ratio makes it.</summary>
+/// <summary>Full width of whatever holds it, as tall as the picture's aspect ratio makes it; narrower when there isn't
+/// height enough for that.</summary>
 public sealed class AspectBox : Decorator
 {
     private double _ratio = 16.0 / 9;
@@ -369,6 +370,7 @@ public sealed class AspectBox : Decorator
     protected override Size MeasureOverride(Size available)
     {
         var width = double.IsFinite(available.Width) ? available.Width : 480;
+        if (double.IsFinite(available.Height)) width = Math.Min(width, Math.Floor(available.Height * _ratio));
         var size = new Size(width, Math.Round(width / _ratio));
         Child?.Measure(size);
         return size;

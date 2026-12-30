@@ -86,10 +86,7 @@ public static class Ramp
     public const double Hero = 34;
 }
 
-/// <summary>Sizes, gaps and corner radii. The radii follow Settings → Appearance → Style: Windows 11's (ControlCornerRadius
-/// 4, OverlayCornerRadius 8, cards 8) in the Windows style; in Bambu Glass, the larger, softer radii (20 for the job
-/// card, 14 for tiles) scaled toward those so the panel still sits with the rest of Windows. Read when views are built:
-/// a change of style rebuilds them.</summary>
+/// <summary>Sizes, gaps and corner radii (DESIGN.md).</summary>
 public static class Metrics
 {
     /// <summary>The panel's width: the Large widget's.</summary>
@@ -101,18 +98,16 @@ public static class Metrics
     /// <summary>From the work area's edge (Windows 11 flyouts sit 12 px off the taskbar).</summary>
     public const double ScreenMargin = 12;
 
-    private static CornerRadius Styled(double windows, double glass) => new(AppTheme.IsGlass ? glass : windows);
-
-    /// <summary>The job card.</summary>
-    public static CornerRadius Hero => Styled(8, 20);
+    /// <summary>The job card and the window's cards.</summary>
+    public static readonly CornerRadius Hero = new(15);
     /// <summary>Cards: connection, setup, filament.</summary>
-    public static CornerRadius Card => Styled(8, 18);
-    /// <summary>Tiles, issue, toast, update row, list rows.</summary>
-    public static CornerRadius Tile => Styled(8, 14);
-    /// <summary>Buttons in the window's forms (Bambu Glass: between Fluent's 4 and the 11).</summary>
-    public static CornerRadius Control => Styled(4, 8);
+    public static readonly CornerRadius Card = new(15);
+    /// <summary>Tiles, issue, toast, update row, list rows, and what sits inside a card.</summary>
+    public static readonly CornerRadius Tile = new(12);
+    /// <summary>Buttons, fields and drop-downs in the window.</summary>
+    public static readonly CornerRadius Control = new(10);
     /// <summary>The panel's print controls and its prominent buttons.</summary>
-    public static CornerRadius Button => Styled(4, 11);
+    public static readonly CornerRadius Button = new(10);
     /// <summary>Menus and tooltips (Fluent OverlayCornerRadius).</summary>
     public static readonly CornerRadius Overlay = new(8);
     /// <summary>State pills, chips, the light switch: capsules (StatePill, LightToggle). A starting radius;

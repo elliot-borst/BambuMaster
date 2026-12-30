@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Shapes;
 using BambuMaster.Core;
 using BambuMaster.Core.App;
 using BambuMaster.Platform;
@@ -23,9 +21,6 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
     private TextBlock _signInError = null!;
     private Dropdown _language = null!;
     private Dropdown _mode = null!;
-    private Dropdown _accent = null!;
-    private readonly Dictionary<AppearanceStyle, ChromeToggle> _styles = [];
-    private AccentChoice? _accentShown;
 
     public override FrameworkElement Build()
     {
@@ -54,7 +49,9 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
         controlsBody.Children.Add(W.Switch(Loc.T("Ask before stopping a print"), Store.ConfirmStop, on => Store.ConfirmStop = on));
         controlsBody.Children.Add(W.Note(Loc.T("Pause, stop and speed changes need **LAN Only** mode with **Developer Mode** on the printer (Settings → Network on its screen). Reading status and the chamber light work in any mode.")));
 
-        return new Stack { Spacing = 22, Children = { W.PageHeader(Loc.T("Settings"), null), general, language, appearance, camera, controls, W.Note($"BambuMaster {AppVersion.Marketing}") } };
+        var bottom = W.Side((camera, 1), (controls, 1));
+        bottom.Margin = new Thickness(0, W.Gap, 0, 0);
+        return W.Rows((W.Side((general, 1), (language, 1), (appearance, 1)), W.Star), (bottom, W.Star));
     }
 
     public override void Refresh()
@@ -87,14 +84,6 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
         });
 
         _mode.Text = AppTheme.Mode.Title();
-        foreach (var (style, toggle) in _styles) toggle.IsChecked = style == AppTheme.Style;
-        if (_accentShown != AppTheme.AccentChoice)
-        {
-            _accentShown = AppTheme.AccentChoice;
-            _accent.Text = _accentShown.Value.Title();
-            _accent.Icon = Swatch(_accentShown.Value);
-        }
-
         var cameraOn = Store.CameraEnabled;
         _cameraMore.Show(cameraOn.ToString(), () => cameraOn
             ? new Stack
@@ -182,71 +171,15 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
 
     // MARK: Appearance
 
-    /// <summary>Mode, style and accent. A change re-themes the panel and this window at once
-    /// (AppTheme.Changed), this page included.</summary>
-    private Stack AppearanceGroup()
+    /// <summary>The mode. A change re-themes the panel and this window at once (AppTheme.Changed), this page included.</summary>
+    private AccessibleGroup AppearanceGroup()
     {
         var group = W.Group(Loc.T("Appearance"), Icons.ColorPalette, out var body);
         _mode = new Dropdown(Loc.T("Mode"), Ctx.Theme, () => Enum.GetValues<AppearanceMode>()
             .Select(mode => new MenuEntry(mode.Title(), () => { AppTheme.Mode = mode; Refresh(); }, mode == AppTheme.Mode)).ToList());
         body.Children.Add(W.Row(Loc.T("Mode"), _mode));
-
-        body.Children.Add(W.Row(Loc.T("Style"), StylePicker()));
-        body.Children.Add(W.Note("Windows looks like the apps that come with Windows 11. Bambu Glass has soft gradients."));
-        body.Children.Add(W.Divider());
-
-        _accent = new Dropdown(Loc.T("Accent colour"), Ctx.Theme, () => Enum.GetValues<AccentChoice>()
-            .Select(accent => new MenuEntry(accent.Title(), () => { AppTheme.AccentChoice = accent; Refresh(); }, accent == AppTheme.AccentChoice,
-                _ => Swatch(accent))).ToList());
-        body.Children.Add(W.Row(Loc.T("Accent colour"), _accent));
-        body.Children.Add(W.Note(Loc.T("The accent colour marks buttons, switches, links and selections. Printer states keep their own colours.")));
         return group;
     }
-
-    /// <summary>Windows or Bambu Glass: a segmented control, as the Widgets page picks a size.</summary>
-    private AccessibleGroup StylePicker()
-    {
-        var row = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
-        _styles.Clear();
-        foreach (var style in Enum.GetValues<AppearanceStyle>())
-        {
-            var toggle = new ChromeToggle
-            {
-                Content = Ui.Text(style.Title(), WRamp.Body), Height = 30, Padding = new Thickness(12, 0, 12, 1),
-                // The checked look stays the toggle's own: the accent's tint, so the chosen style shows in dark too
-                // (the grey of a standard button barely differs from the track there).
-                HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Metrics.Control,
-            };
-            AutomationProperties.SetName(toggle, style.Title());
-            toggle.Click += (_, _) =>
-            {
-                // A click on the current one leaves it on.
-                toggle.IsChecked = true;
-                AppTheme.Style = style;
-                Refresh();
-            };
-            _styles[style] = toggle;
-            row.Children.Add(toggle);
-        }
-        var box = new AccessibleGroup { Child = row, CornerRadius = Metrics.Control, Padding = new Thickness(2), BorderThickness = new Thickness(1), Width = 240 };
-        box.SetResourceReference(Border.BackgroundProperty, WindowKeys.OffFill);
-        box.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.ControlStroke);
-        AutomationProperties.SetName(box, Loc.T("Style"));
-        return box;
-    }
-
-    /// <summary>A dot of the accent as its buttons fill in this theme (decoration: the name says it).</summary>
-    private Ellipse Swatch(AccentChoice accent)
-    {
-        var dot = new Ellipse
-        {
-            Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center, StrokeThickness = 1,
-            Fill = Palette.Brush(Palette.Rgb(AppTheme.Shades(accent).Fill(Ctx.Dark))),
-        };
-        dot.SetResourceReference(Shape.StrokeProperty, ThemeKeys.ControlStroke);
-        return dot;
-    }
-
 }
 
 /// <summary>The catalog's languages and Windows' choice among them. Loaded once, like the app's own <see cref="Strings"/>.</summary>

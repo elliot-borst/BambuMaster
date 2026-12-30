@@ -191,18 +191,18 @@ public sealed class PanelView : Border, IDisposable
     public void ApplyTheme(ThemeVariant variant)
     {
         variant = Look(variant);
-        if (AppTheme.Look with { Variant = variant } == _look) return;
+        if (variant == _look) return;
         Variant = variant;
         Build();
         if (_live) Refresh();
     }
 
     /// <summary>What the sections were built for.</summary>
-    private ThemeLook _look;
+    private ThemeVariant? _look;
 
     private void Build()
     {
-        _look = AppTheme.Look with { Variant = Variant };
+        _look = Variant;
         // A rebuild (theme change) retires the old sections' timers.
         if (_header is not null) _header.Dispose();
         if (_footer is not null) _footer.Dispose();

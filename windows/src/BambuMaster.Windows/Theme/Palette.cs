@@ -13,14 +13,13 @@ public static class Palette
 {
     /// <summary>Bambu-ish green, a touch brighter so it reads on dark glass (0.13, 0.80, 0.42): the Printing state, and
     /// the brand's colour (the app's mark). Buttons, switches, links and selections use
-    /// <see cref="Tint"/>, the accent picked in Settings → Appearance.</summary>
+    /// <see cref="Tint"/>, the app's accent.</summary>
     public static readonly Color Accent = Color.FromRgb(0x21, 0xCC, 0x6B);
     /// <summary>(0.00, 0.60, 0.29): the deep green, beside <see cref="Accent"/>.</summary>
     public static readonly Color AccentDeep = Color.FromRgb(0x00, 0x99, 0x4A);
 
-    /// <summary>The accent for interactive things (Settings → Appearance; Bambu green by default), bright: dots, icons
-    /// and tints in both themes. As text, through <see cref="Ink"/>. Read when views are built; they rebuild when it
-    /// changes (<see cref="AppTheme.Changed"/>).</summary>
+    /// <summary>The accent for interactive things, bright: dots, icons and tints in both themes. As text, through
+    /// <see cref="Ink"/>.</summary>
     public static Color Tint => Rgb(AppTheme.Accent.Bright);
     /// <summary>The accent's deep shade.</summary>
     public static Color TintDeep => Rgb(AppTheme.Accent.Deep);

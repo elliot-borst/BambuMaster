@@ -23,8 +23,8 @@ namespace BambuMaster.AppWindow;
 /// </summary>
 internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
 {
-    /// <summary>Events shown at first, and added by each "Show more".</summary>
-    private const int PageSize = 200;
+    /// <summary>One event with the line under it; the list has as many as fit the card.</summary>
+    private const double RowHeight = 34;
 
     // Segoe Fluent Icons for the SF Symbols.
     private const string ClearGlyph = "";         // Delete (trash)
@@ -46,9 +46,12 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
     private ChromeButton _export = null!;
     private StackPanel _exported = null!;
     private TextBlock _exportedText = null!;
-    private ChromeButton? _more;
     private ActivityLog.Category? _filter;
-    private int _limit = PageSize;
+    private readonly Remainder _room = new() { MinHeight = RowHeight * 6 };
+    private ChromeButton _newer = null!, _older = null!;
+    private TextBlock _range = null!;
+    private Stack _pager = null!;
+    private int _pageSize = 6, _first;
 
     public override FrameworkElement Build()
     {
@@ -70,32 +73,27 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         var capabilities = W.Group(Loc.T("Reported Capabilities"), CapabilitiesGlyph, out var capabilityBody);
         capabilityBody.Children.Add(_capabilities.Host);
 
-        var icon = Icons.Glyph(AppPage.Activity.Glyph(), 16, ThemeKeys.TextPrimary);
-        icon.Margin = new Thickness(0, 0, 8, 0);
-        var heading = Ui.Text(Loc.T("Events"), WRamp.GroupTitle, FontWeights.SemiBold);
-        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
-        var title = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
-            Children = { icon, heading },
-        };
-        // The filters wrap onto a second line in a language whose names don't fit beside the heading.
-        var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         chips.Children.Add(Chip(null));
         foreach (var category in ActivityLog.Categories) chips.Children.Add(Chip(category));
         PaintChips();
-        var header = Ui.Columns("Auto", "*");
-        header.Children.Add(Ui.At(title, 0));
-        header.Children.Add(Ui.At(chips, 1));
-        // A group named by its heading, like the settings groups: the filters and the list belong to "Events".
-        var events = new Stack
-        {
-            Spacing = 8, Role = AutomationControlType.Group,
-            Children = { header, Ui.Card(_events.Host, Metrics.Card, new Thickness(0)) },
-        };
-        AutomationProperties.SetLabeledBy(events, heading);
 
-        return new Stack { Spacing = 22, Children = { W.PageHeader(Loc.T("Activity"), null, actions), capabilities, events } };
+        _range = Ui.Tabular(Ui.Text("", WRamp.Note, null, ThemeKeys.TextSecondary));
+        AutomationProperties.SetLiveSetting(_range, AutomationLiveSetting.Polite);
+        _newer = W.Button(Loc.T("Newer"), () => Turn(-1), small: true);
+        _older = W.Button(Loc.T("Older"), () => Turn(1), small: true);
+        _pager = new Stack
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0),
+            Children = { _range, _newer, _older },
+        };
+        _range.VerticalAlignment = VerticalAlignment.Center;
+        _room.Child = _events.Host;
+        _room.SizeChanged += (_, e) => FitRows(e.NewSize.Height);
+        // The filters, the list and its pages belong to "Events".
+        var events = W.Group(Loc.T("Events"), AppPage.Activity.Glyph(), W.Rows((_room, W.Star), (_pager, GridLength.Auto)),
+            trailing: new Stack { Orientation = Orientation.Horizontal, Spacing = 16, Children = { chips, actions } });
+        return W.Side((capabilities, 1), (events, 2.4));
     }
 
     /// <summary>After every change of the store, and of the log while the page is on show.</summary>
@@ -223,7 +221,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         chip.Click += (_, _) =>
         {
             _filter = category;
-            _limit = PageSize;
+            _first = 0;
             PaintChips();
             RenderEvents();
         };
@@ -244,62 +242,67 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         }
     }
 
-    /// <summary>Draws the list again when the log, the filter, ignored codes or the number shown changed since it was drawn.</summary>
+    /// <summary>Draws the list again when the log, the filter, ignored codes or the part shown changed since it was drawn.</summary>
     private void RenderEvents()
     {
         var log = Store.Activity;
         _clear.IsEnabled = log.Count > 0;
         var showPrinter = Store.HasMultiplePrinters;
         var ignoredKey = string.Join(';', Store.Sessions.Select(s => $"{s.Id}:{string.Join(',', s.Config.IgnoredIssues ?? [])}"));
-        _events.Show(string.Create(CultureInfo.InvariantCulture, $"{log.Version}|{_filter}|{_limit}|{showPrinter}|{Loc.Language}|{ignoredKey}"),
-            () => Events(log, showPrinter));
+        var entries = log.Entries.Reverse().Where(e => _filter is null || e.Category == _filter).ToList();
+        _first = Math.Clamp(_first, 0, entries.Count == 0 ? 0 : (entries.Count - 1) / _pageSize * _pageSize);
+        _events.Show(string.Create(CultureInfo.InvariantCulture, $"{log.Version}|{_filter}|{_first}|{_pageSize}|{showPrinter}|{Loc.Language}|{ignoredKey}"),
+            () => Events(entries, showPrinter));
+        FillPager(entries.Count);
     }
 
-    private UIElement Events(ActivityLog log, bool showPrinter)
+    private UIElement Events(List<ActivityLog.Entry> entries, bool showPrinter)
     {
-        _more = null;
         _ignoreLinks.Clear();
-        var entries = log.Entries.Reverse().Where(e => _filter is null || e.Category == _filter).ToList();
         if (entries.Count == 0)
         {
             var empty = Ui.Text(Loc.T("No activity recorded yet."), WRamp.Detail, null, ThemeKeys.TextSecondary);
-            empty.Margin = new Thickness(16);
+            empty.VerticalAlignment = VerticalAlignment.Top;
             return empty;
         }
-        var rows = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
-        foreach (var entry in entries.Take(_limit))
+        var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        foreach (var entry in entries.Skip(_first).Take(_pageSize))
         {
             if (rows.Children.Count > 0) rows.Children.Add(RowDivider());
             rows.Children.Add(Row(entry, showPrinter));
         }
-        if (entries.Count > _limit)
-        {
-            rows.Children.Add(RowDivider());
-            _more = W.Link(Loc.T("Show more"), ShowMore);
-            _more.HorizontalAlignment = HorizontalAlignment.Center;
-            _more.Margin = new Thickness(0, 4, 0, 2);
-            rows.Children.Add(_more);
-        }
         return rows;
     }
 
-    private void ShowMore()
+    /// <summary>"1–23 / 120" with Newer and Older; not there while everything fits (its room stays, so the list keeps its size).</summary>
+    private void FillPager(int count)
     {
-        var keyboard = _more?.IsKeyboardFocused == true;
-        _limit += PageSize;
-        RenderEvents();
-        if (!keyboard) return;
-        // The link went with the old rows. The focus goes to the new one, without scrolling down to it past the rows
-        // that just appeared, or to the filters once everything is shown.
-        if (_more is { } next)
-        {
-            next.RequestBringIntoView += Stay;
-            next.Focus();
-            next.RequestBringIntoView -= Stay;
-        }
-        else _chips[0].Chip.Focus();
+        var last = Math.Min(count, _first + _pageSize);
+        _pager.Visibility = count > _pageSize ? Visibility.Visible : Visibility.Hidden;
+        _range.Text = string.Create(CultureInfo.CurrentCulture, $"{_first + 1}–{last} / {count}");
+        var focused = _newer.IsKeyboardFocused ? _newer : _older.IsKeyboardFocused ? _older : null;
+        _newer.IsEnabled = _first > 0;
+        _older.IsEnabled = last < count;
+        // The button at the end turns itself off: the focus goes to the other one, or to the filters.
+        if (focused is { IsEnabled: false } || focused is not null && count <= _pageSize)
+            (count <= _pageSize ? _chips[0].Chip : _newer.IsEnabled ? _newer : _older).Focus();
+    }
 
-        static void Stay(object sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
+    private void Turn(int pages)
+    {
+        _first += pages * _pageSize;
+        RenderEvents();
+        Announce.Changed(_range);
+    }
+
+    /// <summary>As many events as the card has room for.</summary>
+    private void FitRows(double height)
+    {
+        var rows = Math.Max(1, (int)((height + 1) / RowHeight));
+        if (rows == _pageSize) return;
+        _pageSize = rows;
+        _first = _first / rows * rows;
+        RenderEvents();
     }
 
     /// <summary>One event: the category's icon, the printer (with several) and what happened, optional Ignore action
@@ -318,10 +321,9 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
 
         var icon = CategoryIcon(entry.Category);
         icon.Width = 18;
-        icon.Margin = new Thickness(0, 2, 10, 0);
-        icon.VerticalAlignment = VerticalAlignment.Top;
-        var text = Ui.Paragraph("", WRamp.Detail, ThemeKeys.TextPrimary);
-        text.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, 0, 10, 0);
+        var text = Ui.Text("", WRamp.Detail);
+        text.VerticalAlignment = VerticalAlignment.Center;
         if (printer.Length > 0)
         {
             var name = new Run(printer + "  ") { FontWeight = FontWeights.SemiBold };
@@ -331,8 +333,8 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         text.Inlines.Add(new Run(summary));
         var clock = Ui.Text(time, WRamp.Note, null, ThemeKeys.TextTertiary);
         clock.SetResourceReference(TextElement.FontFamilyProperty, ThemeKeys.FontMono);
-        clock.Margin = new Thickness(10, 1, 0, 0);
-        clock.VerticalAlignment = VerticalAlignment.Top;
+        clock.Margin = new Thickness(10, 0, 0, 0);
+        clock.VerticalAlignment = VerticalAlignment.Center;
 
         var grid = Ui.Columns("Auto", "*", "Auto", "Auto", "Auto");
         grid.Children.Add(Ui.At(icon, 0));
@@ -344,9 +346,9 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
             var entryId = entry.Id;
             ChromeButton ignore = null!;
             ignore = W.Link(Loc.T("Ignore"), () => IgnoreFromActivity(ignore, entryId, targetSerial, targetCode), size: WRamp.Note);
-            ignore.Margin = new Thickness(10, -2, 0, 0);
-            ignore.VerticalAlignment = VerticalAlignment.Top;
-            Ui.Tip(ignore, Loc.T("Never show this code for this printer. You can show it again at the bottom of the Printer page."));
+            ignore.Margin = new Thickness(10, 0, 0, 0);
+            ignore.VerticalAlignment = VerticalAlignment.Center;
+            Ui.Tip(ignore, Loc.T("Never show this code for this printer. You can show it again in the printer's settings on the Printer page."));
             AutomationProperties.SetName(ignore, $"{Loc.T("Ignore")} {targetCode}");
             _ignoreLinks.Add((entryId, ignore));
             grid.Children.Add(Ui.At(ignore, 2));
@@ -359,7 +361,10 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         grid.Children.Add(Ui.At(clock, 4));
         var spoken = string.Join(", ", new[] { printer, summary, isIgnored ? Loc.T("Ignored") : "", outcome, time }.Where(part => part.Length > 0));
         Border row = canIgnore ? Ui.Group(grid, spoken) : Ui.ReadAsOne(grid, spoken);
-        row.Padding = new Thickness(14, 7, 14, 7);
+        row.Padding = new Thickness(4, 0, 4, 0);
+        row.Height = RowHeight - 1;
+        // One line each; a long one is cut off, and whole in the tip.
+        if (summary.Length > 80) Ui.Tip(row, summary);
         return row;
     }
 
@@ -371,7 +376,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         RenderEvents();
         if (!keyboard) return;
         // The clicked Ignore link went with the replaced rows. Move focus to the next remaining Ignore link without
-        // scrolling the list away, or back to the filter bar once none remain (same pattern as ShowMore).
+        // scrolling the list away, or back to the filter bar once none remain (as Turn does).
         if (_ignoreLinks.Count > 0)
         {
             var next = _ignoreLinks[Math.Clamp(index < 0 ? 0 : index, 0, _ignoreLinks.Count - 1)].Button;
@@ -390,7 +395,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         var badge = new Border
         {
             Child = label, CornerRadius = Metrics.Pill, Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(10, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         Ui.Capsule(badge);
         badge.SetResourceReference(Border.BackgroundProperty, ThemeKeys.Track);
@@ -418,7 +423,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         var badge = new Border
         {
             Child = label, CornerRadius = Metrics.Pill, Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(10, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         Ui.Capsule(badge);
         if (outcome == ActivityLog.Outcome.Sent) badge.SetResourceReference(Border.BackgroundProperty, ThemeKeys.Track);
@@ -434,7 +439,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
     /// <summary>A hairline between two events, from where their text starts.</summary>
     private static Border RowDivider()
     {
-        var line = new Border { Height = 1, Margin = new Thickness(42, 0, 0, 0) };
+        var line = new Border { Height = 1, Margin = new Thickness(32, 0, 0, 0) };
         line.SetResourceReference(Border.BackgroundProperty, ThemeKeys.Divider);
         return line;
     }
@@ -443,6 +448,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
 
     private void Clear()
     {
+        _first = 0;
         var keyboard = _clear.IsKeyboardFocused;
         Store.Activity.Clear();
         // Clear turns itself off: the focus moves on instead of getting lost with it.

@@ -10,20 +10,19 @@ using BambuMaster.TrayPanel;
 
 namespace BambuMaster.AppWindow;
 
-/// <summary>The window's type ramp: Windows 11's (Title 28, Body 14, Caption 12), where the pages use 26, 12.5
-/// and 11.5 pt.</summary>
+/// <summary>The window's type ramp (DESIGN.md).</summary>
 internal static class WRamp
 {
     public const double PageTitle = 28;
     public const double Subtitle = 14;
-    public const double GroupTitle = 14;
+    public const double GroupTitle = 15.5;
     public const double Body = 14;
     public const double Detail = 13;
     public const double Note = 12;
 }
 
 /// <summary>Building blocks of the window's pages, after the PageHeader, SettingsGroup, SettingsRow,
-/// SettingsToggle and DetailRow, drawn the Windows 11 way.</summary>
+/// SettingsToggle and DetailRow.</summary>
 internal static class W
 {
     /// <summary>The page's title, a line under it, and something on the right (a button, the refresh control).</summary>
@@ -49,28 +48,93 @@ internal static class W
 
     public static TextBlock Subtitle(string text) => Ui.Paragraph(text, WRamp.Subtitle);
 
-    /// <summary>A titled card of settings.</summary>
-    public static Stack Group(string title, UIElement icon, out Stack body)
+    /// <summary>Between cards.</summary>
+    public const double Gap = 18;
+
+    /// <summary>A titled card: an icon tile, the title with a line under it, something on the right, and a body of rows.</summary>
+    public static AccessibleGroup Group(string title, UIElement icon, out Stack body, string? subtitle = null, UIElement? trailing = null)
     {
         body = new Stack { Spacing = 14 };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 0) };
-        if (icon is FrameworkElement fe)
-        {
-            fe.Margin = new Thickness(0, 0, 8, 0);
-            fe.VerticalAlignment = VerticalAlignment.Center;
-        }
-        header.Children.Add(icon);
-        var label = Ui.Text(title, WRamp.GroupTitle, FontWeights.SemiBold);
-        AutomationProperties.SetHeadingLevel(label, AutomationHeadingLevel.Level2);
-        header.Children.Add(label);
-        // A group named by its heading (which may change later), like a GroupBox.
-        var group = new Stack { Spacing = 8, Role = AutomationControlType.Group, Children = { header, Ui.Card(body, Metrics.Card, new Thickness(16)) } };
-        AutomationProperties.SetLabeledBy(group, label);
-        return group;
+        return Group(title, icon, body, subtitle, trailing);
     }
 
-    public static Stack Group(string title, string glyph, out Stack body) =>
-        Group(title, Icons.Glyph(glyph, 16, ThemeKeys.TextPrimary), out body);
+    /// <summary>The same card around <paramref name="content"/>, which gets the rest of the card's height.</summary>
+    public static AccessibleGroup Group(string title, UIElement icon, FrameworkElement content, string? subtitle = null, UIElement? trailing = null)
+    {
+        if (icon is FrameworkElement fe)
+        {
+            fe.HorizontalAlignment = HorizontalAlignment.Center;
+            fe.VerticalAlignment = VerticalAlignment.Center;
+        }
+        var tile = new Border { Width = 34, Height = 34, CornerRadius = Metrics.Control, BorderThickness = new Thickness(1), Child = icon, Margin = new Thickness(0, 0, 12, 0) };
+        tile.SetResourceReference(Border.BackgroundProperty, WindowKeys.IconTile);
+        tile.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.ControlStroke);
+        var label = Ui.Text(title, WRamp.GroupTitle, FontWeights.SemiBold);
+        AutomationProperties.SetHeadingLevel(label, AutomationHeadingLevel.Level2);
+        var titles = new Stack { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { label } };
+        if (subtitle is not null) titles.Children.Add(Ui.Paragraph(subtitle, WRamp.Note));
+        var header = Ui.Columns("Auto", "*", "Auto");
+        header.Children.Add(Ui.At(tile, 0));
+        header.Children.Add(Ui.At(titles, 1));
+        if (trailing is FrameworkElement t)
+        {
+            t.VerticalAlignment = VerticalAlignment.Center;
+            t.Margin = new Thickness(12, 0, 0, 0);
+            header.Children.Add(Ui.At(t, 2));
+        }
+        content.Margin = new Thickness(0, 16, 0, 0);
+        // What's drawn as a card in here sits in this one.
+        content.Resources.MergedDictionaries.Add(WindowTheme.Nested);
+        var card = new AccessibleGroup { Child = Rows((header, GridLength.Auto), (content, Star)), CornerRadius = Metrics.Card, Padding = new Thickness(20, 18, 20, 18), BorderThickness = new Thickness(1) };
+        Ui.Tint(card, null);
+        // A group named by its heading (which may change later), like a GroupBox.
+        AutomationProperties.SetLabeledBy(card, label);
+        return card;
+    }
+
+    public static AccessibleGroup Group(string title, string glyph, out Stack body, string? subtitle = null, UIElement? trailing = null) =>
+        Group(title, CardIcon(glyph), out body, subtitle, trailing);
+
+    public static AccessibleGroup Group(string title, string glyph, FrameworkElement content, string? subtitle = null, UIElement? trailing = null) =>
+        Group(title, CardIcon(glyph), content, subtitle, trailing);
+
+    private static TextBlock CardIcon(string glyph) => Icons.Glyph(glyph, 15, ThemeKeys.TextLink);
+
+    public static readonly GridLength Star = new(1, GridUnitType.Star);
+
+    /// <summary>Elements under each other, each with its row's height.</summary>
+    public static Grid Rows(params (FrameworkElement Element, GridLength Height)[] rows)
+    {
+        var grid = new Grid();
+        for (var i = 0; i < rows.Length; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = rows[i].Height });
+            grid.Children.Add(Ui.At(rows[i].Element, 0, i));
+        }
+        return grid;
+    }
+
+    /// <summary>Cards side by side, each with its share of the width and all of the height.</summary>
+    public static Grid Side(params (FrameworkElement Element, double Share)[] columns)
+    {
+        var grid = new Grid();
+        for (var i = 0; i < columns.Length; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(columns[i].Share, GridUnitType.Star) });
+            columns[i].Element.Margin = new Thickness(i == 0 ? 0 : Gap / 2, 0, i == columns.Length - 1 ? 0 : Gap / 2, 0);
+            grid.Children.Add(Ui.At(columns[i].Element, i));
+        }
+        return grid;
+    }
+
+    /// <summary>A row in a card, on its own darker panel.</summary>
+    public static Border Inset(UIElement child, Thickness padding)
+    {
+        var inset = new Border { Child = child, CornerRadius = Metrics.Control, Padding = padding, BorderThickness = new Thickness(1) };
+        inset.SetResourceReference(Border.BackgroundProperty, WindowKeys.InsetFill);
+        inset.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.CardStroke);
+        return inset;
+    }
 
     /// <summary>A title on the left, a control on the right.</summary>
     public static Grid Row(string title, UIElement content)
@@ -253,6 +317,7 @@ internal static class W
         note.TextAlignment = TextAlignment.Center;
         note.HorizontalAlignment = HorizontalAlignment.Center;
         var stack = new Stack { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Children = { icon, heading, note } };
+        stack.VerticalAlignment = VerticalAlignment.Center;
         return Ui.Card(stack, Metrics.Card, new Thickness(24, 50, 24, 50));
     }
 

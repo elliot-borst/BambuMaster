@@ -49,7 +49,6 @@ internal static partial class Native
     public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     public const int DWMWCP_ROUND = 2;
     /// <summary>The title bar's colour; NONE leaves the backdrop alone where Windows would paint its accent colour.</summary>
-    public const int DWMWA_CAPTION_COLOR = 35, DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
 
     public const int GWL_STYLE = -16;
     public const long WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
@@ -96,18 +95,6 @@ internal static partial class Native
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
-
-    [LibraryImport("dwmapi.dll")]
-    public static partial int DwmGetWindowAttribute(nint hwnd, int attribute, out RECT value, int size);
-
-    /// <summary>Where Windows draws the caption buttons (minimize, maximize, close), relative to the window, in pixels
-    /// (DWMWA_CAPTION_BUTTON_BOUNDS); false when it can't say.</summary>
-    public static bool CaptionButtonBounds(nint hwnd, out RECT bounds)
-    {
-        bounds = default;
-        try { return DwmGetWindowAttribute(hwnd, 5, out bounds, Marshal.SizeOf<RECT>()) >= 0 && bounds.Height > 0 && bounds.Width > 0; }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return false; }
-    }
 
     public static bool SetAttribute(nint hwnd, int attribute, int value)
     {
