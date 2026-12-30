@@ -128,7 +128,7 @@ internal sealed class AboutPage(WindowContext ctx) : Page(ctx)
             {
                 // A build without AppIcon.png beside it (a bare dotnet run): the tray's mark on the icon's green.
                 Width = 96, Height = 96, CornerRadius = new CornerRadius(22),
-                Child = new DecorativeImage { Source = TrayGlyph.Render(new TrayGlyph.Look(JobState.Printing, 0.6, false, false), 64, lightTaskbar: false), Width = 56, Height = 56 },
+                Child = new DecorativeImage { Source = TrayGlyph.Render(new TrayGlyph.Look(JobState.Printing, 0.6, false, false), 64), Width = 56, Height = 56 },
                 Background = new LinearGradientBrush(Palette.Accent, Palette.AccentDeep, 90),
             };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);

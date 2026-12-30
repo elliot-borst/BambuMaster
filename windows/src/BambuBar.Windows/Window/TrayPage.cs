@@ -334,7 +334,7 @@ internal sealed class TrayPreview : AccessibleCard, IDisposable
 
         var showsPercent = _ctx.Settings.Get(WindowSettings.TrayShowsPercent, false);
         var look = TrayGlyph.For(session, true, showsPercent);
-        _icon.Source = TrayGlyph.Render(look, 40, lightTaskbar: !_ctx.Dark);
+        _icon.Source = TrayGlyph.Render(look, 40);
         RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
         _tooltip.Text = Tray.TrayIcon.Text(session);
         var now = DateTime.Now;
