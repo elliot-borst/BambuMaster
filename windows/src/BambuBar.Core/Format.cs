@@ -33,14 +33,6 @@ public static class Format
     public static string Temperature(double value) =>
         $"{(long)Math.Round(value, MidpointRounding.AwayFromZero)}°";
 
-    /// <summary>"≈ 810 g", "1.25 kg"; <paramref name="approximate"/> for measured amounts (the AMS estimates what's
-    /// left).</summary>
-    public static string Grams(int value, bool approximate = true, CultureInfo? culture = null)
-    {
-        culture ??= CultureInfo.CurrentCulture;
-        var text = value >= 1000
-            ? (value / 1000.0).ToString("0.##", culture) + " kg"
-            : value.ToString(culture) + " g";
-        return approximate ? "≈ " + text : text;
-    }
+    /// <summary>"790g", "1000g": always grams, never kg, and no "≈" (the owner's choice).</summary>
+    public static string Grams(int value) => value.ToString(CultureInfo.InvariantCulture) + "g";
 }

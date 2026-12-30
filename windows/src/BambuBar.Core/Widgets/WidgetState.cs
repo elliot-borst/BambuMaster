@@ -89,7 +89,7 @@ public sealed record WidgetState
         public string? Type { get; init; }
         /// <summary>Bambu Lab's name for the colour ("Desert Tan"), when known.</summary>
         public string? ColorName { get; init; }
-        /// <summary>"≈ 790 g": the full spool's weight from its tag times the percentage left; null when either is unknown.</summary>
+        /// <summary>"790g": the full spool's weight from its tag times the percentage left; null when either is unknown.</summary>
         public string? Grams { get; init; }
     }
     public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools)
