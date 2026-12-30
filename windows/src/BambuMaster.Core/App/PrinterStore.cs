@@ -57,6 +57,7 @@ public sealed class PrinterStore : Observable, IDisposable
     private bool _insecureTls;
     private bool _isStarted;
     private Timer? _toastTimer;
+    private bool _toastHeld;
     private DateTimeOffset _lastWidgetReload = DateTimeOffset.MinValue;
     private DateTimeOffset _lastSnapshotWrite = DateTimeOffset.MinValue;
     /// <summary>While <see cref="Start"/> starts the printers: the widgets' snapshot waits until every printer is in it.</summary>
@@ -828,13 +829,43 @@ public sealed class PrinterStore : Observable, IDisposable
     public byte[] ExportActivityJson(string appVersion) =>
         Activity.ExportJson(CapabilitySummaries(), appVersion, ActivitySerials, ActivityHosts, ActivityCodes);
 
+    /// <summary>How long a toast stays once nothing holds it (DesignMaster: 5 seconds).</summary>
+    public static readonly TimeSpan ToastTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>A short message after a command. One that says something is done is a toast: it leaves after
+    /// <see cref="ToastTime"/>, but not while <see cref="HoldToast"/> holds it. An error is a note that stays until the
+    /// next message or until it's closed (DesignMaster: never a toast for an error).</summary>
     public void ShowToast(string message, bool error = false)
     {
         var toast = new ToastMessage(message, error);
         Toast = toast;
+        _toastHeld = false;
+        TimeToast(toast);
+    }
+
+    /// <summary>The pointer or the focus is on the toast (true) or has left it (false): it stays while held and gets
+    /// its full time again once let go.</summary>
+    public void HoldToast(bool held)
+    {
+        _toastHeld = held;
+        if (Toast is { } toast) TimeToast(toast);
+    }
+
+    /// <summary>The note's close button.</summary>
+    public void CloseToast()
+    {
         _toastTimer?.Dispose();
+        _toastTimer = null;
+        Toast = null;
+    }
+
+    private void TimeToast(ToastMessage toast)
+    {
+        _toastTimer?.Dispose();
+        _toastTimer = null;
+        if (toast.IsError || _toastHeld) return;
         _toastTimer = new Timer(_ => _context.Post(_ => { if (Toast == toast) Toast = null; }, null), null,
-            TimeSpan.FromSeconds(error ? 6 : 3), Timeout.InfiniteTimeSpan);
+            ToastTime, Timeout.InfiniteTimeSpan);
     }
 
     // MARK: Recent prints and notifications

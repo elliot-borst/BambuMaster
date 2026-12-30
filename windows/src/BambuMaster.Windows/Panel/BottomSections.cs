@@ -9,36 +9,59 @@ using BambuMaster.Theme;
 
 namespace BambuMaster.TrayPanel;
 
-/// <summary>A short message after a command ("Pausing…", "The printer refused…"), sliding in above the footer and
-/// announced to screen readers.</summary>
+/// <summary>A short message after a command, sliding in above the footer. "Pausing…" is a toast: it leaves after
+/// five seconds, but not while the pointer or the focus is on it. An error ("The printer refused…") is a note in the
+/// problem colour that stays until it's closed or the next command, read out at once (DesignMaster: never a toast
+/// for an error).</summary>
 internal sealed class ToastSection : PanelSection
 {
-    private readonly Toast _root;
+    private readonly Border _root;
+    private readonly AccessibleGroup _group;
     private readonly ContentControl _icon = new() { Focusable = false, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top };
     private readonly TextBlock _message = Ui.Paragraph("", Ramp.Body, ThemeKeys.TextPrimary, FontWeights.Medium);
+    private readonly ChromeButton _close;
     private readonly TranslateTransform _slide = new();
     private Guid _shown;
 
     public ToastSection(PanelContext ctx) : base(ctx)
     {
-        var grid = Ui.Columns("Auto", "*");
+        _close = new ChromeButton { Width = 24, Height = 24, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6, -3, -3, 0) };
+        _close.Content = Icons.Glyph(Icons.Close, 10);
+        var close = Loc.T("Close");
+        AutomationProperties.SetName(_close, close);
+        Ui.Tip(_close, close);
+        _close.Click += (_, _) => Store.CloseToast();
+        var grid = Ui.Columns("Auto", "*", "Auto");
         grid.Children.Add(Ui.At(_icon, 0));
         grid.Children.Add(Ui.At(_message, 1));
-        _root = new Toast { Child = grid, CornerRadius = Metrics.Tile, Padding = new Thickness(10), BorderThickness = new Thickness(1), RenderTransform = _slide };
+        grid.Children.Add(Ui.At(_close, 2));
+        _group = Ui.Group(grid, "");
+        _root = new Border { Child = _group, CornerRadius = Metrics.Tile, Padding = new Thickness(10), BorderThickness = new Thickness(1), RenderTransform = _slide };
         Ui.Tint(_root, null);
-        AutomationProperties.SetLiveSetting(_root, AutomationLiveSetting.Polite);
+        // Held while the pointer or the focus is on it; the store starts its time again once both have left.
+        _root.MouseEnter += (_, _) => Hold();
+        _root.MouseLeave += (_, _) => Hold();
+        _root.IsKeyboardFocusWithinChanged += (_, _) => Hold();
     }
 
     public override FrameworkElement Root => _root;
+
+    private void Hold() => Store.HoldToast(_root.IsMouseOver || _root.IsKeyboardFocusWithin);
 
     protected override void Fill()
     {
         if (Store.Toast is not { } toast || toast.Id == _shown) return;
         _shown = toast.Id;
-        _icon.Content = Icons.Glyph(toast.IsError ? Icons.Alert : Icons.Done, 14, null, Ctx.Ink(toast.IsError ? Palette.Paused : Palette.Accent));
+        var error = toast.IsError;
+        Ui.Tint(_root, error ? Palette.Failed : null);
+        _icon.Content = Icons.Glyph(error ? Icons.Alert : Icons.Done, 14, null, Ctx.Ink(error ? Palette.Failed : Palette.Accent));
         _message.Text = toast.Message;
-        AutomationProperties.SetName(_root, toast.Message);
-        Announce.Changed(_root);
+        _close.Visibility = error ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(_group, toast.Message);
+        // Errors are heard at once, toasts when the reader is idle.
+        AutomationProperties.SetLiveSetting(_group, error ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
+        Announce.Changed(_group);
+        if (_root.IsMouseOver || _root.IsKeyboardFocusWithin) Hold();
         if (!Ctx.Animate) return;
         _root.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Metrics.Fast));
         _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, Metrics.Fast)
@@ -46,8 +69,6 @@ internal sealed class ToastSection : PanelSection
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         });
     }
-
-    private sealed class Toast : AccessibleCard;
 }
 
 /// <summary>Open BambuMaster (Ctrl+O) and Quit (Ctrl+Q); the window handles the shortcuts.</summary>

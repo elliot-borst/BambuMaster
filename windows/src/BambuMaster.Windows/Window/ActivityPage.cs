@@ -475,7 +475,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
         {
-            Dialogs.Notice(owner, Loc.T("Something went wrong"), e.Message, Loc.T("OK", "Windows: the button that closes an alert"));
+            Dialogs.Notice(owner, Loc.T("Something went wrong"), e.Message, Loc.T("Close"));
             return;
         }
         _exported.Visibility = Visibility.Visible;

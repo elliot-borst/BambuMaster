@@ -267,7 +267,7 @@ public partial class App : Application
     {
         if (_noticeOpen) return;
         _noticeOpen = true;
-        try { Dialogs.Notice(_window is { IsVisible: true } ? _window : null, title, detail, Loc.T("OK", "Windows: the button that closes an alert")); }
+        try { Dialogs.Notice(_window is { IsVisible: true } ? _window : null, title, detail, Loc.T("Close")); }
         finally { _noticeOpen = false; }
     }
 

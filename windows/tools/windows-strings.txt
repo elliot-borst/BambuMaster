@@ -4,7 +4,6 @@
 Downloading…
 Widget background transparency
 Choose your printer, or enter its address manually.
-Close
 Maximize
 Minimize
 Never show this code for this printer. You can show it again in the printer's settings on the Printer page.
