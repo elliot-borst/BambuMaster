@@ -57,7 +57,7 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
         controlsBody.Children.Add(W.Switch(Loc.T("Ask before stopping a print"), Store.ConfirmStop, on => Store.ConfirmStop = on));
         controlsBody.Children.Add(W.Note(Loc.T("Pause, stop and speed changes need **LAN Only** mode with **Developer Mode** on the printer (Settings → Network on its screen). Reading status and the chamber light work in any mode.")));
 
-        return new Stack { Spacing = 22, Children = { W.PageHeader(Loc.T("Settings"), null), general, language, appearance, camera, controls, _updates.Host } };
+        return new Stack { Spacing = 22, Children = { W.PageHeader(Loc.T("Settings"), null), general, language, appearance, camera, controls } };
     }
 
     public override void Refresh()
@@ -111,9 +111,11 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
             }
             : null);
 
-        var u = Ctx.Services.Updates;
-        var access = u?.SupportsAutomaticUpdates ?? (Ctx.Services.License?.HasAccess ?? false);
-        _updates.Show($"{access}|{u?.State}|{u?.LastChecked}|{u?.Release?.DisplayVersion}|{u?.Error}", () => Updates(access));
+        if (Ctx.Services.Updates is { } u)
+        {
+            var access = u.SupportsAutomaticUpdates;
+            _updates.Show($"{access}|{u.State}|{u.LastChecked}|{u.Release?.DisplayVersion}|{u.Error}", () => Updates(access));
+        }
     }
 
     // MARK: Open at sign-in

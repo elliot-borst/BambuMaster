@@ -5,7 +5,7 @@ using BambuBar.Core.Model;
 namespace BambuBar.Core.App;
 
 /// <summary>
-/// The app's settings, one JSON file (%APPDATA%\Bambu Bar\settings.json), under the Mac's UserDefaults key names.
+/// The app's settings, one JSON file (%APPDATA%\BambuMaster\settings.json), under the Mac's UserDefaults key names.
 /// Without a path nothing is written: demo, emulator and developer runs, and tests.
 /// </summary>
 public sealed class AppSettings
@@ -25,11 +25,11 @@ public sealed class AppSettings
     /// thread that made the change.</summary>
     public event Action<Exception>? SaveFailed;
 
-    /// <summary>%APPDATA%\Bambu Bar (or Application Support on a Mac, for development).</summary>
+    /// <summary>%APPDATA%\BambuMaster (or Application Support on a Mac, for development).</summary>
     public static string DefaultFolder => Path.Combine(
         OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support"),
-        "Bambu Bar");
+        "BambuMaster");
 
     private static JsonObject Load(string? path)
     {

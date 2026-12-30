@@ -5,16 +5,16 @@ using Microsoft.Win32;
 namespace BambuBar.Notifications;
 
 /// <summary>
-/// Bambu Bar's AppUserModelID (P3.1): the name Windows files its toasts, notification settings and taskbar button
+/// BambuMaster's AppUserModelID (P3.1): the name Windows files its toasts, notification settings and taskbar button
 /// under. An unpackaged app has none until it registers one: per user, under
 /// <c>HKCU\Software\Classes\AppUserModelId\&lt;id&gt;</c> with the name and icon toasts show, and the process says it
-/// is that app. The same id as the Mac's bundle identifier; the installer's Start menu shortcut must carry it too
+/// is that app. The installer's Start menu shortcut must carry it too
 /// (System.AppUserModel.ID, P5.1) so Windows ties the shortcut, the taskbar button and the toasts together.
 /// </summary>
 public static partial class AppIdentity
 {
-    public const string Id = "dev.rolottr.BambuBar";
-    public const string DisplayName = "Bambu Bar";
+    public const string Id = "elliot-borst.BambuMaster";
+    public const string DisplayName = "BambuMaster";
 
     /// <summary>The app icon toasts show: <c>AppIcon.png</c> next to the exe (copied there by the build).</summary>
     public static string? IconPath

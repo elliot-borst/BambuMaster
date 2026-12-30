@@ -17,7 +17,7 @@
     <AssemblyName>BambuBar</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\BambuBar.ico</ApplicationIcon>
-    <AssemblyTitle>Bambu Bar</AssemblyTitle>
+    <AssemblyTitle>BambuMaster</AssemblyTitle>
     <!-- Source-generated Win32 interop (LibraryImport): tray, WM_COPYDATA, Credential Manager. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

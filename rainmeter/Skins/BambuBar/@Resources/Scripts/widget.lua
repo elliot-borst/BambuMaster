@@ -1299,7 +1299,7 @@ function Update()
 			G.state = BB.clean(s, BB.json.null)
 		end
 	end
-	local s = G.state or { v = 1, link = "unconfigured", live = false, state = "idle", caption = "Bambu Bar",
+	local s = G.state or { v = 1, link = "unconfigured", live = false, state = "idle", caption = "BambuMaster",
 		headline = "Open Bambu Bar", stateLine = "", motion = true }
 	present(BB.model(s, now()))
 	return G.model and G.model.percent or 0

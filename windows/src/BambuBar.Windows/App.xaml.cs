@@ -29,6 +29,10 @@ public partial class App : Application
 {
     private const int AsfwAny = -1;
 
+    /// <summary>Off: upstream's feed offers Bambu Bar's own installers, which would put the original beside this
+    /// build. BambuMaster is updated by building it (windows/build-local.ps1).</summary>
+    private static readonly bool UpstreamUpdates = false;
+
     private SingleInstance? _instance;
     private PrinterStore? _store;
     private AppSettings? _settings;
@@ -130,7 +134,7 @@ public partial class App : Application
         _license = new LicenseStore(new PolarClient(), ephemeral ? new MemoryLicenseVault() : new CredentialLicenseVault());
         _license.PropertyChanged += (_, _) => { if (_panelView is not null) _panelView.ShowsSupport = !_license.HasAccess; };
         _license.Start();
-        if (!ephemeral)
+        if (!ephemeral && UpstreamUpdates)
         {
             // Updates (ledger P5.4): Hero Supporter-only daily check of https://bambubar.app/appcast.xml (zero license
             // headers) and gated installer downloads via https://bambubar.app/api/updates/download, Ed25519-verified
@@ -138,7 +142,7 @@ public partial class App : Application
             var license = _license;
             var feed = new UpdateFeed(url: UpdateFeed.FeedOverride(_settings, args));
             _updates = new UpdateChecker(() => license.HasAccess && license.Record is not null, _settings, feed,
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bambu Bar", "Updates"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMaster", "Updates"),
                 licenseHeaders: () => UpdateDownload.HeadersIfActivated(license));
             _updates.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(ShowUpdateOffer);
             license.AccessChanged += _ => Dispatcher.BeginInvoke(() => _updates?.SupporterStatusChanged());

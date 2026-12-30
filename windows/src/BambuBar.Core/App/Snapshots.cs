@@ -17,7 +17,7 @@ public sealed record PrinterSnapshot
     public required DateTimeOffset SavedAt { get; init; }
 
     public static PrinterSnapshot Unconfigured(DateTimeOffset now) =>
-        new() { PrinterName = "Bambu Bar", Model = "P2S", Link = LinkState.Unconfigured, SavedAt = now };
+        new() { PrinterName = "BambuMaster", Model = "P2S", Link = LinkState.Unconfigured, SavedAt = now };
 
     /// <summary>A chosen printer the fleet doesn't list (removed from the app, or not added yet): offline, named
     /// after its model, which the serial gives.</summary>

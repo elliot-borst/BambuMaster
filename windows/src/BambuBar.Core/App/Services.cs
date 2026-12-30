@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace BambuBar.Core.App;
 
-/// <summary>Where access codes are kept: Windows Credential Manager in the app ("Bambu Bar/&lt;serial&gt;").</summary>
+/// <summary>Where access codes are kept: Windows Credential Manager in the app ("BambuMaster/&lt;serial&gt;").</summary>
 public interface ISecretStore
 {
     string? AccessCode(string serial);

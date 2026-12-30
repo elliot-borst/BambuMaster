@@ -455,7 +455,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         if (Ctx.Services.Offscreen) return;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = "Bambu Bar Activity " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".json",
+            FileName = "BambuMaster Activity " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".json",
             Filter = "JSON|*.json", DefaultExt = ".json", AddExtension = true, OverwritePrompt = true,
             // Where it opens the first time; afterwards Windows remembers where the last export went. Without it, a
             // copy started at sign-in opens the dialog in its working folder, System32.

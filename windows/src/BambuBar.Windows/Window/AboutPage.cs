@@ -137,8 +137,8 @@ internal sealed class AboutPage(WindowContext ctx) : Page(ctx)
             Spacing = 4, VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Ui.Text("Bambu Bar", 30, FontWeights.Bold, display: true),
-                Ui.Text(Loc.T("NINA LABS, LLC"), WRamp.Detail, null, ThemeKeys.TextSecondary),
+                Ui.Text("BambuMaster", 30, FontWeights.Bold, display: true),
+                Ui.Text("Based on Bambu Bar by NINA LABS, LLC", WRamp.Detail, null, ThemeKeys.TextSecondary),
                 Ui.Text(Loc.F("Version %@", AppVersion.Marketing), WRamp.Body, null, ThemeKeys.TextSecondary),
                 Ui.Text(Loc.T("Your Bambu Lab printer, one click away in the tray."), WRamp.Body, null, ThemeKeys.TextTertiary),
             },
@@ -164,7 +164,7 @@ internal sealed class AboutPage(WindowContext ctx) : Page(ctx)
 
     private void CopyVersion()
     {
-        try { Clipboard.SetText($"Bambu Bar {AppVersion.Marketing} · {SystemInfo.Description}"); }
+        try { Clipboard.SetText($"BambuMaster {AppVersion.Marketing} · {SystemInfo.Description}"); }
         catch (ExternalException) { return; }
         SetCopyLabel(true);
         _copiedTimer.Stop();
