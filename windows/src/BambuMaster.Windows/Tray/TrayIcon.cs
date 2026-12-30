@@ -21,6 +21,11 @@ public sealed partial class TrayIcon : IDisposable
     private System.Drawing.Icon? _current;
     private string _lastKey = "";
     private bool _disposed;
+    /// <summary>Draws again after a blank picture.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    /// <summary>The icon shows the printer's state, not the app's plain icon.</summary>
+    internal bool ShowsState { get; private set; }
 
     public event Action? OpenPanel;
     public event Action? OpenWindow;
@@ -45,6 +50,11 @@ public sealed partial class TrayIcon : IDisposable
         {
             if (!_disposed) EnsureMenu();
         });
+        _retry.Tick += (_, _) =>
+        {
+            _lastKey = "";
+            Update();
+        };
         store.PropertyChanged += OnStoreChanged;
         foreach (var session in store.Sessions) session.PropertyChanged += OnStoreChanged;
         ((System.Collections.Specialized.INotifyCollectionChanged)store.Sessions).CollectionChanged += OnSessionsChanged;
@@ -173,7 +183,11 @@ public sealed partial class TrayIcon : IDisposable
         if (key == _lastKey) return;
         _lastKey = key;
         var previous = _current;
-        _current = ToIcon(TrayGlyph.Render(look, pixels));
+        var picture = TrayGlyph.Render(look, pixels);
+        ShowsState = !TrayGlyph.IsBlank(picture);
+        // Never an empty slot in the taskbar: the app's own icon stands in until the drawing works.
+        _current = ShowsState ? ToIcon(picture) : AppIcon(pixels);
+        _retry.IsEnabled = !ShowsState;
         _icon.Icon = _current;
         _icon.Text = tooltip;
         previous?.Dispose();
@@ -225,6 +239,11 @@ public sealed partial class TrayIcon : IDisposable
         finally { DestroyIcon(handle); }
     }
 
+    /// <summary>The icon in the app's exe, which Windows draws without WPF.</summary>
+    private static System.Drawing.Icon AppIcon(int pixels) =>
+        (Environment.ProcessPath is { } exe ? System.Drawing.Icon.ExtractIcon(exe, 0, pixels) : null)
+        ?? (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static partial bool DestroyIcon(nint handle);
@@ -233,6 +252,7 @@ public sealed partial class TrayIcon : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _retry.Stop();
         _store.PropertyChanged -= OnStoreChanged;
         foreach (var session in _store.Sessions) session.PropertyChanged -= OnStoreChanged;
         ((System.Collections.Specialized.INotifyCollectionChanged)_store.Sessions).CollectionChanged -= OnSessionsChanged;
