@@ -113,7 +113,7 @@ public static class Snapshot
     /// setup on one of them; <c>Widgets</c> gives the page a widget host in a temporary folder with two placed widgets;
     /// <c>Activity</c> logs what a demo doesn't on its own (commands and the camera, with each outcome's badge).</summary>
     private sealed record WindowScene(string Name, string[] Args, AppPage Page, bool AddPrinter = false, bool Slicer = false,
-        string? Candidate = null, bool Widgets = false, bool Activity = false);
+        string? Candidate = null, bool Widgets = false, bool Activity = false, bool FourAms = false);
 
     /// <summary>The printers in the settings file the setup scenes import (a P2S, an X1C and an A1).</summary>
     private static readonly (string Serial, string Host, string Code)[] SlicerPrinters =
@@ -129,6 +129,8 @@ public static class Snapshot
             Widgets: page == AppPage.Widgets)),
         // One printer: the sidebar's footer instead of the picker, and no All Printers.
         new("printer-single", ["--demo", "printing"], AppPage.Printer),
+        // Maximized on the owner's screen (3840 x 2160 at 200 %), with four AMS units: nothing may need scrolling.
+        new("filament-full", ["--demo", "printing"], AppPage.Filament, FourAms: true),
         new("printer-offline", ["--demo", "offline"], AppPage.Printer),
         new("setup", ["--demo", "unconfigured"], AppPage.Printer),
         new("setup-slicer", ["--demo", "unconfigured"], AppPage.Printer, Slicer: true),
@@ -229,6 +231,19 @@ public static class Snapshot
             store.Activity.Record(ActivityLog.Category.Action, name, "Resume print", ActivityLog.Outcome.Applied);
             store.Activity.Record(ActivityLog.Category.Action, name, "Speed → Sport: mqtt message verify failed", ActivityLog.Outcome.Failed);
         }
+        if (scene.FourAms && store.Current is { Status: { Ams: [var unit, ..] } status } printer)
+        {
+            var four = status.Clone();
+            four.Ams = [.. Enumerable.Range(0, 4).Select(u =>
+            {
+                var copy = unit.Clone();
+                copy.Id = u;
+                copy.DryingMinutesLeft = u == 2 ? 703 : 0;
+                foreach (var spool in copy.Spools) (spool.Unit, spool.Id) = (u, u * 4 + spool.Slot);
+                return copy;
+            })];
+            printer.ShowStatus(four);
+        }
         if (scene.Widgets)
         {
             Directory.CreateDirectory(temp);
@@ -245,7 +260,7 @@ public static class Snapshot
             else view.Show(scene.Page);
             Pump(TimeSpan.FromMilliseconds(200), () => false);
             view.Refresh();
-            const double width = 1100, height = 720;
+            double width = scene.FourAms ? 1920 : 1100, height = scene.FourAms ? 1032 : 720;
             view.Measure(new Size(width, height));
             view.Arrange(new Rect(0, 0, width, height));
             view.UpdateLayout();
