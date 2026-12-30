@@ -7,8 +7,6 @@ using BambuBar.CameraViews;
 using BambuBar.Core;
 using BambuBar.Core.App;
 using BambuBar.Core.Imaging;
-using BambuBar.Core.Licensing;
-using BambuBar.Core.Updates;
 using BambuBar.Model3D;
 using BambuBar.Notifications;
 using BambuBar.Platform;
@@ -29,18 +27,11 @@ public partial class App : Application
 {
     private const int AsfwAny = -1;
 
-    /// <summary>Off: upstream's feed offers Bambu Bar's own installers, which would put the original beside this
-    /// build. BambuMaster is updated by building it (windows/build-local.ps1).</summary>
-    private static readonly bool UpstreamUpdates = false;
-
     private SingleInstance? _instance;
     private PrinterStore? _store;
     private AppSettings? _settings;
-    private LicenseStore? _license;
-    private UpdateChecker? _updates;
     private TrayIcon? _tray;
     private PanelWindow? _panel;
-    private PanelView? _panelView;
     private WidgetHost? _widgets;
     private INotifier _notifier = new NullNotifier();
     private MainWindow? _window;
@@ -130,39 +121,9 @@ public partial class App : Application
         CrashLog.KeptRunning = KeptRunning;
         _store.Start();
 
-        // The supporter license (P5.3): validated now and every 15 minutes while a key is saved; demo runs have none.
-        _license = new LicenseStore(new PolarClient(), ephemeral ? new MemoryLicenseVault() : new CredentialLicenseVault());
-        _license.PropertyChanged += (_, _) => { if (_panelView is not null) _panelView.ShowsSupport = !_license.HasAccess; };
-        _license.Start();
-        if (!ephemeral && UpstreamUpdates)
-        {
-            // Updates (ledger P5.4): Hero Supporter-only daily check of https://bambubar.app/appcast.xml (zero license
-            // headers) and gated installer downloads via https://bambubar.app/api/updates/download, Ed25519-verified
-            // before running. Unlicensed copies make zero update requests.
-            var license = _license;
-            var feed = new UpdateFeed(url: UpdateFeed.FeedOverride(_settings, args));
-            _updates = new UpdateChecker(() => license.HasAccess && license.Record is not null, _settings, feed,
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMaster", "Updates"),
-                licenseHeaders: () => UpdateDownload.HeadersIfActivated(license));
-            _updates.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(ShowUpdateOffer);
-            license.AccessChanged += _ => Dispatcher.BeginInvoke(() => _updates?.SupporterStatusChanged());
-            _updates.Start();
-        }
-
         _tray = new TrayIcon(_store) { ShowPercent = _settings.Get(WindowSettings.TrayShowsPercent, false) };
         _tray.OpenWindow += () => ShowWindow();
         _tray.OpenPage += page => ShowWindow(page);
-        // "Check for Updates…": gated on an active Hero Supporter license; Settings → Updates shows the check and result.
-        if (_updates is { } updates)
-        {
-            _tray.CanCheckForUpdates = () => updates.CanCheckForUpdates;
-            _tray.CheckForUpdates = () =>
-            {
-                if (!updates.CanCheckForUpdates) return;
-                ShowWindow(AppPage.Settings);
-                _ = updates.CheckAsync();
-            };
-        }
         _tray.OpenPanel += TogglePanel;
         _tray.Quit += Quit;
         _tray.ShowCamera += CameraWindow.Show;
@@ -227,9 +188,7 @@ public partial class App : Application
         if (CrashLog.Quitting || _store is null || _settings is null) return null;
         if (_panel is null)
         {
-            var view = new PanelView(_store, _settings, AppTheme.Current, animate: true) { ShowsSupport = !(_license?.HasAccess ?? false) };
-            _panelView = view;
-            ShowUpdateOffer();
+            var view = new PanelView(_store, _settings, AppTheme.Current, animate: true);
             var panel = _panel = new PanelWindow(view);
             panel.IdleReleased += () => ReleaseMemorySoon();
             // Every button that leads out of the panel opens the window at its page.
@@ -321,11 +280,8 @@ public partial class App : Application
         {
             var window = new MainWindow(_store, _settings, new WindowServices
             {
-                License = _license,
                 Widgets = _widgets,
                 ToastsEnabled = _widgets is null ? null : ToastNotifier.Enabled,
-                Updates = _updates,
-                InstallUpdate = InstallUpdate,
                 TestNotification = () => _notifier.Post(Loc.T("Notifications are on"),
                     Loc.T("This is how Bambu Bar tells you a print finished, failed or needs you."), "bambubar-test"),
                 Restart = Restart,
@@ -359,58 +315,10 @@ public partial class App : Application
             Dispatcher.BeginInvoke(() => CameraPlayer.SessionLocked(false));
     }
 
-    /// <summary>The tray panel's "Bambu Bar X is available" row, while there's a release to offer.</summary>
-    private void ShowUpdateOffer()
-    {
-        if (_panelView is null || _updates is null) return;
-        var offered = _updates.Offered;
-        var offer = offered is null
-            ? null
-            : new UpdateOffer(offered.DisplayVersion ?? "", InstallUpdate, _updates.RemindLater);
-        if (offer?.Version == _panelView.UpdateOffer?.Version
-            && (offer is null) == (_panelView.UpdateOffer is null)) return;
-        _panelView.UpdateOffer = offer;
-        _panelView.Refresh();
-    }
-
-    /// <summary>"Update…": downloads and verifies the release (unless it's already here), runs its installer silently
-    /// and quits; the installer replaces the files and starts Bambu Bar again (/RELAUNCH=1). Strictly gated on an
-    /// active Hero Supporter license. A failure shows in Settings → Updates.</summary>
-    private async void InstallUpdate()
-    {
-        if (_updates is null || !_updates.SupportsAutomaticUpdates) return;
-        var installer = _updates.Installer is { } ready && File.Exists(ready.Path) ? ready : await _updates.DownloadAsync();
-        if (installer is null || !await _updates.VerifyInstallerAsync(installer))
-        {
-            ShowWindow(AppPage.Settings);
-            return;
-        }
-        if (!_updates.SupportsAutomaticUpdates) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(installer.Path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1") { UseShellExecute = false })?.Dispose();
-        }
-        catch (System.ComponentModel.Win32Exception e)
-        {
-            CrashLog.Write("starting the update installer", e);
-            ShowWindow(AppPage.Settings);
-            return;
-        }
-        Quit();
-    }
-
     private void Quit()
     {
         if (CrashLog.Quitting) return;
-        var waiting = _updates?.VerifyInstallerForQuit();
         Release();
-        // "Download and install updates automatically": one downloaded and verified in the background installs as the
-        // app quits (Sparkle's install on quit), silently and without starting it again.
-        if (waiting is not null)
-        {
-            try { Process.Start(new ProcessStartInfo(waiting, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = false })?.Dispose(); }
-            catch (System.ComponentModel.Win32Exception e) { CrashLog.Write("installing the downloaded update", e); }
-        }
         Shutdown(0);
     }
 
@@ -457,8 +365,6 @@ public partial class App : Application
 
     private void StopPrinterServices()
     {
-        CrashLog.Step("updates", () => _updates?.Stop());
-        CrashLog.Step("license", () => _license?.Stop());
         CrashLog.Step("printers", () => _store?.Dispose());
     }
 

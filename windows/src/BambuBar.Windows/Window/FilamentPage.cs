@@ -108,13 +108,12 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
         return row;
     }
 
-    /// <summary>One slot (the Mac's SpoolCard): the spool with its weight on the hub, the slot label, the name and
+    /// <summary>One slot (the Mac's SpoolCard): the spool, the slot label, the name and
     /// details, and what's left. Every card keeps the same proportions, measured or not.</summary>
     private FrameworkElement SpoolCard(Spool spool, bool active)
     {
-        var swatch = new Grid { Width = 58, Height = 58, HorizontalAlignment = HorizontalAlignment.Left };
-        var hubText = spool.IsLoaded && spool.Weight is { } weight ? Format.Grams(weight) : null;
-        swatch.Children.Add(new SpoolSwatch(spool, active, 58, hubText));
+        var swatch = new Grid { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Left };
+        swatch.Children.Add(new SpoolSwatch(spool, 48));
         var label = new Border
         {
             CornerRadius = Metrics.Pill, Padding = new Thickness(7, 1, 7, 2), HorizontalAlignment = HorizontalAlignment.Right,

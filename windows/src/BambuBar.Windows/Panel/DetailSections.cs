@@ -528,7 +528,7 @@ internal sealed class FilamentSection : PanelSection
     private FrameworkElement Column(Spool spool, bool active, double swatchSize = Metrics.Swatch)
     {
         var swatch = new Grid { Width = swatchSize, Height = swatchSize, HorizontalAlignment = HorizontalAlignment.Center };
-        swatch.Children.Add(new SpoolSwatch(spool, active, swatchSize));
+        swatch.Children.Add(new SpoolSwatch(spool, swatchSize));
         if (active)
         {
             var dot = new Ellipse

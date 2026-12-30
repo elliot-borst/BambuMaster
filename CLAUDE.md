@@ -6,8 +6,9 @@ Lab H2C with 4x AMS 2 Pro, over LAN. The app in use is the Windows one, `windows
 
 ## Rules
 
-- Personal use only: the repo stays private, with no releases and no distribution. `LICENSE` and the About page's credit
-  to NINA LABS stay. "Bambu" is Bambu Lab's trademark: rename before ever making it public.
+- Personal use only: the repo stays private, with no releases and no distribution. `LICENSE` stays, also in the
+  install folder. The app itself has no About page, support links, licence box or updater (owner, 2026-12-30): don't merge
+  them back in from upstream. "Bambu" is Bambu Lab's trademark: rename before ever making it public.
 - The owner lets agents build and install new versions right away, without asking, and wants them signed with their Certum
   certificate through SimplySign (2026-12-30). For this repo that overrides the global "public projects only" signing rule.
   "Release" means installing on their PC.
@@ -23,7 +24,8 @@ Only what the owner sees says BambuMaster, so upstream changes still merge:
 - `shared/Localizable.xcstrings` and `Loc.T`/`F`/`P` keys keep "Bambu Bar"; `Loc` swaps the name on display. A literal
   outside `Loc` says BambuMaster.
 - Settings are in `%APPDATA%\BambuMaster`; logs, crash reports and widgets in `%LOCALAPPDATA%\BambuMaster`.
-- Upstream's updater is off (`App.UpstreamUpdates`): it would install the original app.
+- Upstream's updater and licensing are cut from the app; `Core/Updates` and `Core/Licensing` stay, unused, so upstream
+  changes still merge.
 
 ## Build and install (on AstralHorizon)
 

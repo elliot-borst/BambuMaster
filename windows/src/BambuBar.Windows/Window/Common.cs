@@ -3,20 +3,19 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using BambuBar.Core;
 using BambuBar.Core.App;
-using BambuBar.Core.Licensing;
 using BambuBar.Core.Protocol;
 using BambuBar.Theme;
 using BambuBar.TrayPanel;
 
 namespace BambuBar.AppWindow;
 
-/// <summary>The window's pages, in the sidebar's order (the Mac's AppSection).</summary>
-public enum AppPage { Fleet, Printer, Filament, Tray, Notifications, Widgets, Settings, Activity, About }
+/// <summary>The window's pages (the Mac's AppSection); <see cref="AppPages.Order"/> is the sidebar's order.</summary>
+public enum AppPage { Fleet, Printer, Filament, Tray, Notifications, Widgets, Settings, Activity }
 
 public static class AppPages
 {
     public static readonly AppPage[] Order =
-        [AppPage.Fleet, AppPage.Printer, AppPage.Filament, AppPage.Tray, AppPage.Notifications, AppPage.Widgets, AppPage.Settings, AppPage.Activity, AppPage.About];
+        [AppPage.Fleet, AppPage.Printer, AppPage.Filament, AppPage.Activity, AppPage.Widgets, AppPage.Tray, AppPage.Notifications, AppPage.Settings];
 
     public static string Title(this AppPage page) => page switch
     {
@@ -27,8 +26,7 @@ public static class AppPages
         AppPage.Notifications => Loc.T("Notifications"),
         AppPage.Widgets => Loc.T("Widgets"),
         AppPage.Settings => Loc.T("Settings"),
-        AppPage.Activity => Loc.T("Activity"),
-        _ => Loc.T("About"),
+        _ => Loc.T("Activity"),
     };
 
     /// <summary>Ctrl + this digit opens the page; the same digits as the Mac's ⌘ shortcuts, which stay stable as pages
@@ -40,7 +38,6 @@ public static class AppPages
         AppPage.Filament => '2',
         AppPage.Widgets => '3',
         AppPage.Settings => '4',
-        AppPage.About => '5',
         AppPage.Tray => '7',
         AppPage.Notifications => '8',
         _ => '9',
@@ -57,8 +54,7 @@ public static class AppPages
         AppPage.Notifications => Color.FromRgb(0xFF, 0x4F, 0x5E),
         AppPage.Widgets => Color.FromRgb(0xA2, 0x5C, 0xFF),
         AppPage.Settings => Color.FromRgb(0x7D, 0x87, 0x96),
-        AppPage.Activity => Color.FromRgb(0xE8, 0x4C, 0xA5),
-        _ => Color.FromRgb(0x2E, 0xA3, 0xF2),
+        _ => Color.FromRgb(0xE8, 0x4C, 0xA5),
     };
 
     public static string Glyph(this AppPage page) => page switch
@@ -70,17 +66,13 @@ public static class AppPages
         AppPage.Notifications => "",  // Ringer (bell.badge)
         AppPage.Widgets => "",        // Tiles (widget.medium)
         AppPage.Settings => "",       // Setting (gearshape)
-        AppPage.Activity => "",       // Diagnostic (waveform.path.ecg)
-        _ => "",                      // Info (info.circle)
+        _ => "",       // Diagnostic (waveform.path.ecg)
     };
 }
 
-/// <summary>What the app hands the window beyond the store: the license, and the few things only the app can do.</summary>
+/// <summary>What the app hands the window beyond the store: the few things only the app can do.</summary>
 public sealed class WindowServices
 {
-    /// <summary>The supporter license; null in runs without one (snapshots), which then read as "free".</summary>
-    public LicenseStore? License { get; init; }
-
     /// <summary>Quits and starts again (a new language).</summary>
     public Action? Restart { get; init; }
 
@@ -95,10 +87,6 @@ public sealed class WindowServices
 
     /// <summary>Whether Windows lets Bambu Bar's toasts through (the Notifications page's banner); null when unknown.</summary>
     public Func<bool?>? ToastsEnabled { get; init; }
-    /// <summary>The updater (P5.4); null in demo and developer runs.</summary>
-    public Core.Updates.UpdateChecker? Updates { get; init; }
-    /// <summary>Downloads, verifies and installs the offered release, then quits.</summary>
-    public Action? InstallUpdate { get; init; }
     /// <summary>Posts a sample notification (the Notifications page's test button).</summary>
     public Action? TestNotification { get; init; }
 }

@@ -95,7 +95,7 @@ FinishedLabel=BambuMaster lives in the tray, by the clock. If Windows tucked its
 FinishedLabelNoIcons=BambuMaster lives in the tray, by the clock. If Windows tucked its icon away, click ^ there and drag it onto the taskbar.
 
 [CustomMessages]
-en.RemoveUserData=Also remove your BambuMaster settings, print history and widgets from this PC?%n%nPrinter access codes and the supporter license stay in Windows Credential Manager.
+en.RemoveUserData=Also remove your BambuMaster settings, print history and widgets from this PC?%n%nPrinter access codes stay in Windows Credential Manager.
 
 [InstallDelete]
 ; Folders the image owns wholesale: an update replaces them instead of leaving old files behind.
