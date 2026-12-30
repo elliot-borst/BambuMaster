@@ -35,6 +35,8 @@ public sealed class PrinterStore : Observable, IDisposable
         public bool StartDiscoveryInBackground { get; init; }
         /// <summary>Clock for time-bounded policies (such as repeat-notification cooldown); defaults to <see cref="DateTimeOffset.UtcNow"/>.</summary>
         public Func<DateTimeOffset>? Clock { get; init; }
+        /// <summary>How long a toast stays once nothing holds it; defaults to <see cref="PrinterStore.ToastTime"/> (tests shorten it).</summary>
+        public TimeSpan? ToastTime { get; init; }
     }
 
     public sealed record ToastMessage(string Message, bool IsError)
@@ -865,7 +867,7 @@ public sealed class PrinterStore : Observable, IDisposable
         _toastTimer = null;
         if (toast.IsError || _toastHeld) return;
         _toastTimer = new Timer(_ => _context.Post(_ => { if (Toast == toast) Toast = null; }, null), null,
-            ToastTime, Timeout.InfiniteTimeSpan);
+            _services.ToastTime ?? ToastTime, Timeout.InfiniteTimeSpan);
     }
 
     // MARK: Recent prints and notifications
