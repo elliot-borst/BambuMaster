@@ -89,6 +89,8 @@ public sealed record WidgetState
         public string? Type { get; init; }
         /// <summary>Bambu Lab's name for the colour ("Desert Tan"), when known.</summary>
         public string? ColorName { get; init; }
+        /// <summary>"≈ 790 g": the full spool's weight from its tag times the percentage left; null when either is unknown.</summary>
+        public string? Grams { get; init; }
     }
     public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools)
     {
@@ -300,6 +302,7 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             sp.IsLoaded ? $"{sp.Brand ?? ""} {sp.DisplayName} {sp.ColorName ?? ""} · {sp.RemainDetail}".Trim() : sp.RemainText)
             {
                 Remain = sp.IsLoaded ? sp.RemainText : "",
+                Grams = sp.GramsLeft is { } g ? Format.Grams(g) : null,
                 Type = sp.IsLoaded ? sp.DisplayName : null,
                 ColorName = sp.IsLoaded && sp.ColorName is { Length: > 0 } colorName ? colorName : null,
             }).ToList()) { Id = u.Id }).ToList();

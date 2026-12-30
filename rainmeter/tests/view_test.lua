@@ -208,7 +208,7 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		for u = 1, 4 do
 			local spools = {}
 			for i = 1, 4 do
-				spools[i] = { label = "x", type = "PETG Basic", colorName = i ~= 4 and "Lake Blue" or nil, color = "#21CC6B", colors = { "#21CC6B" }, name = "PETG", amount = "1 kg",
+				spools[i] = { label = "x", grams = i ~= 4 and "≈ 790 g" or nil, type = "PETG Basic", colorName = i ~= 4 and "Lake Blue" or nil, color = "#21CC6B", colors = { "#21CC6B" }, name = "PETG", amount = "1 kg",
 					remain = (u * 10 + i) .. "%", fraction = 0.5, active = u == 3 and i == 2, empty = false, tooltip = "Slot" }
 			end
 			s.units[u] = { id = u - 1, title = "AMS 2 Pro " .. ("ABCD"):sub(u, u), humidity = (20 + u) .. "%", spools = spools }
@@ -227,9 +227,18 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		T.ok(tonumber(v.out.SpoolCol4.Y) + 11 * 1.2 + 4 < tonumber(v.out.AmsTitle3.Y), scene .. ": rows too close")
 		T.eq(v.out.AmsTitle4.Text, "AMS 2 Pro D")
 		T.eq(v.out.AmsHum3.Text, "23%")
-		T.eq(v.out.SpoolAmt1.Text, "11%")
 		T.eq(v.out.SpoolAmt16.Text, "44%")
 		T.eq(v.out.SpoolCol1.Text, "Lake Blue")
+		T.eq(v.out.SpoolAmt1.Text, "≈ 790 g")
+		T.eq(v.out.SpoolPct1.Text, "11%")
+		T.ok(not shown(v, "SpoolPct16"), "unknown weight: the percentage alone")
+		for n, o in pairs(v.out) do
+			if o.FontFace and o.Hidden ~= "1" then
+				T.eq(o.FontFace, v.out.Name.FontFace, scene .. " " .. n .. " font")
+				T.ok(o.FontSize == v.out.Name.FontSize or o.FontSize == v.out.SpoolCol1.FontSize or n:find("^Dash") or
+					n == "Pct" or n == "Layers" or n == "StateLine" or n == "Finish", scene .. " " .. n .. " size")
+			end
+		end
 		T.eq(v.out.SpoolMat1.Text, "PETG Basic")
 		T.eq(v.out.SpoolCol16.Text, "PETG Basic", "no colour name: the type alone")
 		T.ok(not shown(v, "SpoolMat16"))

@@ -433,7 +433,7 @@ public sealed class WidgetCard : FrameworkElement
         const double P = 16, W = 348;
         var y = P + DrawHeaderRow(dc, m, P, W, P, oneLine: true);
         if (!m.Active && (m.StateLine.Length == 0 || m.StateLine == m.S.Caption || m.StateLine == m.S.Headline)) return y;
-        if (!m.Active) return y + 2 + Text(dc, m.StateLine, St.Line2, P, y + 2, new() { W = W, Lines = 2 }).Used;
+        if (!m.Active) return y + 2 + Text(dc, m.StateLine, St.Line2Large, P, y + 2, new() { W = W, Lines = 2 }).Used;
 
         y += 8;
         y += DrawStatsLine(dc, m, y) + 7;
@@ -579,23 +579,25 @@ public sealed class WidgetCard : FrameworkElement
                 var sp = spools[i];
                 var mid = y1 + i * rowH + d / 2;
                 Spool(dc, ux, mid - d / 2, d, sp, active: m.Active && sp.Active);
-                double pw = 0;
+                // What's left: the grams over the percentage, or the percentage alone when the weight isn't known.
+                const double lineH = 11 * 1.2;
+                double pw = 0, pw2 = 0;
+                var grams = rowH >= slotH ? sp.Grams : null;
                 if (sp.Remain.Length > 0)
                 {
-                    var (used, w, _) = Text(null, sp.Remain, St.UnitAmt, 0, 0, new());
-                    Text(dc, sp.Remain, St.UnitAmt, ux + unitW, mid - used / 2, new() { Align = TextAlignment.Right });
-                    pw = w + 4;
+                    pw = Text(dc, grams ?? sp.Remain, St.UnitAmt, ux + unitW, mid - (grams is null ? lineH / 2 : lineH), new() { Align = TextAlignment.Right }).Width + 4;
+                    if (grams is not null) pw2 = Text(dc, sp.Remain, St.UnitMat, ux + unitW, mid, new() { Align = TextAlignment.Right }).Width + 4;
                 }
                 // "Desert Tan" over "PLA Matte"; a spool without a known colour name has its type alone.
                 var tx = ux + d + 7;
-                var tw = unitW - d - 7 - pw;
+                double tw = unitW - d - 7 - pw, tw2 = unitW - d - 7 - pw2;
                 var kind = sp.Type ?? sp.Name;
                 var first = sp.ColorName ?? kind;
                 var h1 = Text(null, first, St.UnitCol, 0, 0, new() { W = tw, Fit = 0.85 }).Used;
                 var two = sp.ColorName is not null && rowH >= slotH;
-                var h2 = two ? Text(null, kind, St.UnitMat, 0, 0, new() { W = tw }).Used : 0;
+                var h2 = two ? Text(null, kind, St.UnitMat, 0, 0, new() { W = tw2 }).Used : 0;
                 Text(dc, first, St.UnitCol, tx, mid - (h1 + h2) / 2, new() { W = tw, Fit = 0.85, Color = sp.Empty ? SecondaryText : null });
-                if (two) Text(dc, kind, St.UnitMat, tx, mid - (h1 + h2) / 2 + h1, new() { W = tw });
+                if (two) Text(dc, kind, St.UnitMat, tx, mid - (h1 + h2) / 2 + h1, new() { W = tw2 });
             }
         }
     }
@@ -673,29 +675,31 @@ public sealed class WidgetCard : FrameworkElement
         public static readonly TextStyle DialPct = new(true, 18, 700, Lh: 1.1, PercentPx: 9.5);
         public static readonly TextStyle Name = new(false, 12, 600, Secondary: true);
         public static readonly TextStyle Status = new(false, 11.5, 600);
-        public static readonly TextStyle Top = new(false, 14, 600), TopName = new(false, 14, 600, Secondary: true);
+        public static readonly TextStyle Top = new(false, 13, 600), TopName = new(false, 13, 600, Secondary: true);
         public static readonly TextStyle Headline = new(false, 16, 600);
         public static readonly TextStyle Pct = new(true, 32, 600, Lh: 1.08, PercentPx: 16);
         public static readonly TextStyle Layers = new(true, 11.5, 600, Secondary: true);
-        public static readonly TextStyle Stat = new(true, 13, 600), StatSmall = new(true, 13 * 0.88, 600);
+        // Large keeps to one font and two sizes: 13 for the job, its stats and the temperatures, 11 for the rest.
+        public static readonly TextStyle Stat = new(false, 13, 600), StatSmall = new(false, 13 * 0.88, 600);
         public static readonly TextStyle Sline = new(true, 11.5, 600);
         public static readonly TextStyle SlineRight = new(true, 11.5, 600, Secondary: true);
+        public static readonly TextStyle Line2Large = new(false, 11, 600, Secondary: true);
         public static readonly TextStyle Line2 = new(false, 12, 400, Secondary: true);
         public static readonly TextStyle TempInline = new(true, 11.5, 600);
-        public static readonly TextStyle TileLabel = new(false, 11, 500, Secondary: true);
-        public static readonly TextStyle TileValue = new(true, 19, 600, Lh: 1.15);
-        public static readonly TextStyle TileTarget = new(true, 10.5, 600, Lh: 1.15);
-        public static readonly TextStyle AmsTitle = new(false, 10.5, 700, Upper: true, Secondary: true);
-        public static readonly TextStyle AmsHum = new(false, 11, 500, Secondary: true);
+        public static readonly TextStyle TileLabel = new(false, 11, 600, Secondary: true);
+        public static readonly TextStyle TileValue = new(false, 19, 600, Lh: 1.15);
+        public static readonly TextStyle TileTarget = new(false, 11, 600, Lh: 1.15);
+        public static readonly TextStyle AmsTitle = new(false, 11, 600, Upper: true, Secondary: true);
+        public static readonly TextStyle AmsHum = new(false, 11, 600, Secondary: true);
         public static readonly TextStyle SpoolMat = new(false, 11, 600);
-        public static readonly TextStyle SpoolAmt = new(true, 10.5, 600, Secondary: true);
+        public static readonly TextStyle SpoolAmt = new(false, 11, 600, Secondary: true);
         public static readonly TextStyle UnitCol = new(false, 11, 600, Lh: 1.2);
-        public static readonly TextStyle UnitMat = new(false, 9.5, 500, Secondary: true);
-        public static readonly TextStyle UnitAmt = new(true, 11.5, 700, Lh: 1.2);
-        public static readonly TextStyle TileSmall = new(true, 13, 600, Lh: 1.2);
-        public static readonly TextStyle Foot = new(false, 11.5, 500);
-        public static readonly TextStyle FootRight = new(false, 11.5, 500, Secondary: true);
-        public static readonly TextStyle Info = new(false, 12, 400, Secondary: true, Lh: 1.35);
+        public static readonly TextStyle UnitMat = new(false, 11, 600, Secondary: true, Lh: 1.2);
+        public static readonly TextStyle UnitAmt = new(false, 11, 600, Lh: 1.2);
+        public static readonly TextStyle TileSmall = new(false, 13, 600, Lh: 1.2);
+        public static readonly TextStyle Foot = new(false, 11, 600);
+        public static readonly TextStyle FootRight = new(false, 11, 600, Secondary: true);
+        public static readonly TextStyle Info = new(false, 11, 600, Secondary: true, Lh: 1.35);
     }
 
     private readonly record struct TextOpt(double? W = null, int Lines = 1, TextAlignment Align = TextAlignment.Left, Color? Color = null,
