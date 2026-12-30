@@ -1,5 +1,5 @@
-# Loads the widget skins in the pinned Rainmeter on a Windows runner and screenshots the desktop (P2.8 evidence,
-# with the P5.2 payload). Usage: pwsh rainmeter/ci/smoke.ps1 -Out <folder>
+# Loads the widget skins in the pinned Rainmeter on a Windows runner and screenshots the desktop (evidence,
+# with the bundled payload). Usage: pwsh rainmeter/ci/smoke.ps1 -Out <folder>
 param([Parameter(Mandatory)] [string] $Out)
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..' '..')
@@ -18,7 +18,7 @@ $root = Join-Path $env:RUNNER_TEMP 'Widgets'
 $skins = Join-Path $root 'Skins'
 $state = Join-Path $root 'State'
 New-Item -ItemType Directory -Force $skins, $state | Out-Null
-Copy-Item -Recurse (Join-Path $repo 'rainmeter/Skins/BambuBar') $skins
+Copy-Item -Recurse (Join-Path $repo 'rainmeter/Skins/BambuMaster') $skins
 $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 Get-ChildItem (Join-Path $repo 'rainmeter/samples') | ForEach-Object {
   if ($_.Extension -ne '.json') { Copy-Item $_.FullName $state; return }
@@ -43,12 +43,12 @@ $iniPath = Join-Path $root 'Rainmeter.ini'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $n = 0
 for ($b = 0; $b -lt $batches.Count; $b++) {
-  Get-ChildItem $skins\BambuBar -Directory -Filter 'W*' | Remove-Item -Recurse -Force
+  Get-ChildItem $skins\BambuMaster -Directory -Filter 'W*' | Remove-Item -Recurse -Force
   $ini = @('[Rainmeter]', "SkinPath=$skins\", 'TrayIcon=0', 'DisableVersionCheck=1', 'DisableAutoUpdate=1', 'Logging=1', '')
   foreach ($widget in $batches[$b]) {
     $size, $scene, $x, $y = $widget
     $n++
-    $config = "BambuBar\W$n"
+    $config = "BambuMaster\W$n"
     $folder = Join-Path $skins $config
     New-Item -ItemType Directory -Force $folder | Out-Null
     "[Variables]`r`n@Include=#@#..\$size\$size.ini`r`nStateFile=$(Join-Path $state "$scene.json")`r`n" |

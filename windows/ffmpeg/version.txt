@@ -1,11 +1,11 @@
-# The FFmpeg the camera decodes with (ledger D17): a minimal build of FFmpeg 9 (libavcodec 63, libavutil 61,
+# The FFmpeg the camera decodes with: a minimal build of FFmpeg 9 (libavcodec 63, libavutil 61,
 # libswscale 10) with only the h264, hevc and mjpeg decoders and swscale, LGPL version 2.1 or later (no external
 # libraries, no --enable-version3/gpl/nonfree), shared libraries loaded at run time from the app's ffmpeg\ folder,
 # built from FFmpeg's source tarball, unmodified. build.sh (beside this file) downloads exactly these files, checks
 # their SHA-256, cross-compiles for win-x64 and win-arm64 with llvm-mingw, and writes the DLLs below with
-# LICENSE.txt and SOURCE.txt. CI (.github/workflows/build.yml) runs it on Linux, cached by this file and build.sh.
+# LICENSE.txt and SOURCE.txt.
 # To update: change a version, its URLs and SHA-256 (and dlls on a new major version), run build.sh on a Mac, then
-# run the decoder tests against its output (BAMBUBAR_FFMPEG=<out>/win-x64 on Windows).
+# run the decoder tests against its output (BAMBUMASTER_FFMPEG=<out>/win-x64 on Windows).
 ffmpeg-version=9.0.2
 ffmpeg-url=https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 ffmpeg-sha256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e

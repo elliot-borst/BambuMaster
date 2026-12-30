@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A mock fleet of Bambu Lab printers for developing Bambu Bar with many printers at once.
+"""A mock fleet of Bambu Lab printers for developing BambuMaster with many printers at once.
 
 Each printer gets its own TLS MQTT listener (user `bblp`, its own access code) on consecutive ports from
 BASE_PORT, answers `pushall` and `get_version` like the real thing and streams deltas while it prints:
@@ -11,9 +11,9 @@ or A1 sends a chamber temperature of 5 without a sensor and "0" for fans it does
 One printer is listed but never answers, like one that's switched off.
 
 It also writes OUT/BambuStudio.conf the way Bambu Studio saves LAN printers (access codes and the scrambled
-`user_access_dev_ip`, see BBLUtil.cpp), so Bambu Bar's bulk import can be tried against it. With SSDP_TARGET
+`user_access_dev_ip`, see BBLUtil.cpp), so BambuMaster's bulk import can be tried against it. With SSDP_TARGET
 set (host.docker.internal) it sends each printer's SSDP NOTIFY there too, on SSDP_PORT, so they show up as
-discovered in a Bambu Bar started with `--emulator`.
+discovered in a BambuMaster started with `--emulator`.
 
 SERIAL_CASE reproduces printers whose serial turns up in another case than the uppercase one on their
 certificate, as Bambu Studio sometimes saves it (each was taken for two printers, one of them offline):
@@ -42,7 +42,7 @@ BASE_PORT = int(os.environ.get("BASE_PORT", "18801"))
 # The address the app should use for these printers: where the ports are published.
 PUBLISHED_HOST = os.environ.get("PUBLISHED_HOST", "127.0.0.1")
 SSDP_TARGET = os.environ.get("SSDP_TARGET", "")
-# Not 2021: Bambu Bar in daily use listens there too and would take the packets; `--emulator` runs listen on 2121.
+# Not 2021: BambuMaster in daily use listens there too and would take the packets; `--emulator` runs listen on 2121.
 SSDP_PORT = int(os.environ.get("SSDP_PORT", "2121"))
 SERIAL_CASE = os.environ.get("SERIAL_CASE", "upper")
 if SERIAL_CASE not in ("upper", "lower", "mixed"):

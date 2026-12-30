@@ -1,4 +1,4 @@
-"""Bambu Bar's printer models, built in Blender.
+"""BambuMaster's printer models, built in Blender.
 
 Run headless from the repository root:
     Blender -b --factory-startup -P artwork/generate_printers.py -- [enclosed wide h3c p3c openFrame bedSlinger mini]
@@ -50,7 +50,7 @@ RES = (480, 576)  # 100 x 120 like the vector drawing
 def fresh_scene(name):
     """A new scene in the current file, so a running Blender's own scenes are left alone. Earlier printer scenes
     go first: object names are global, and the app finds nodes by exact name."""
-    olds = [s for s in bpy.data.scenes if s.name.startswith('Bambu Bar ')]
+    olds = [s for s in bpy.data.scenes if s.name.startswith('BambuMaster ')]
     doomed = {ob for s in olds for ob in s.objects}
     doomed |= {ob for c in bpy.data.collections if c.name.startswith('BB ') for ob in c.all_objects}
     for ob in doomed:
@@ -59,7 +59,7 @@ def fresh_scene(name):
         bpy.data.collections.remove(coll)
     for old in olds:
         if bpy.context.window and bpy.context.window.scene == old:
-            others = [s for s in bpy.data.scenes if not s.name.startswith('Bambu Bar ')]
+            others = [s for s in bpy.data.scenes if not s.name.startswith('BambuMaster ')]
             if others:
                 bpy.context.window.scene = others[0]
         bpy.data.scenes.remove(old)
@@ -992,7 +992,7 @@ SHAPES = ('enclosed', 'wide', 'h3c', 'p3c', 'openFrame', 'bedSlinger', 'mini')
 
 
 def build(shape):
-    scene = fresh_scene('Bambu Bar ' + shape)
+    scene = fresh_scene('BambuMaster ' + shape)
     kit = Kit(scene, shape)
     m = materials(kit)
     if shape == 'enclosed':

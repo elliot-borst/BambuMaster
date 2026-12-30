@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BambuMaster.Core/BambuMaster.Core.csproj" />
+    <Project Path="src/BambuMaster.Windows/BambuMaster.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BambuMaster.Core.Tests/BambuMaster.Core.Tests.csproj" />
+    <Project Path="tests/BambuMaster.Integration.Tests/BambuMaster.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BambuMaster.Cli/BambuMaster.Cli.csproj" />
+  </Folder>
+</Solution>
