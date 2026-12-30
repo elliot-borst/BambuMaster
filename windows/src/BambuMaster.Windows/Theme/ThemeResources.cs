@@ -54,8 +54,7 @@ public static class ThemeResources
                 Put(ThemeKeys.Divider, C(0x14000000));
                 Put(ThemeKeys.FlyoutFill, C(0xFFFCFCFC));
                 Put(ThemeKeys.FlyoutStroke, C(0x1F000000));
-                Put(ThemeKeys.FocusOuter, C(0xE4000000));
-                Put(ThemeKeys.FocusInner, C(0xB3FFFFFF));
+                Put(ThemeKeys.FocusOuter, Palette.Ink(bright, dark: false));   // the focus ring is the accent (design guide)
                 // Fluent's AccentFillColorDefault/Secondary/Tertiary: the fill at 100, 90 and 80 %.
                 var fill = Palette.Rgb(accent.Fill(dark: false));
                 Put(ThemeKeys.AccentFill, fill);
@@ -85,8 +84,7 @@ public static class ThemeResources
                 Put(ThemeKeys.Divider, C(0x15FFFFFF));
                 Put(ThemeKeys.FlyoutFill, C(0xFF2C2C2C));
                 Put(ThemeKeys.FlyoutStroke, C(0x33000000));
-                Put(ThemeKeys.FocusOuter, C(0xFFFFFFFF));
-                Put(ThemeKeys.FocusInner, C(0xB3000000));
+                Put(ThemeKeys.FocusOuter, bright);   // the focus ring is the accent (design guide)
                 Put(ThemeKeys.AccentFill, bright);
                 Put(ThemeKeys.AccentHover, Palette.WithAlpha(bright, 0.9));
                 Put(ThemeKeys.AccentPressed, Palette.WithAlpha(bright, 0.8));
@@ -116,7 +114,6 @@ public static class ThemeResources
                 Put(ThemeKeys.FlyoutFill, SystemColors.WindowColor);
                 Put(ThemeKeys.FlyoutStroke, SystemColors.WindowTextColor);
                 Put(ThemeKeys.FocusOuter, SystemColors.HighlightColor);
-                Put(ThemeKeys.FocusInner, SystemColors.WindowColor);
                 Put(ThemeKeys.AccentFill, SystemColors.HighlightColor);
                 Put(ThemeKeys.AccentHover, SystemColors.HighlightColor);
                 Put(ThemeKeys.AccentPressed, SystemColors.HighlightColor);

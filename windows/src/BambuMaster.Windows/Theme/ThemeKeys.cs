@@ -44,7 +44,6 @@ public static class ThemeKeys
     public const string FlyoutFill = "Bb.Flyout.Fill";
     public const string FlyoutStroke = "Bb.Flyout.Stroke";
     public const string FocusOuter = "Bb.Focus.Outer";
-    public const string FocusInner = "Bb.Focus.Inner";
 
     // Prominent buttons.
     public const string AccentFill = "Bb.Accent.Fill";

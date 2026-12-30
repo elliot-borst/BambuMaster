@@ -306,16 +306,12 @@ internal static class Chrome
     public static Style FocusVisual(CornerRadius radius)
     {
         if (FocusVisuals.TryGetValue(radius.TopLeft, out var cached)) return cached;
+        // The design guide's focus ring: 2 px in the accent, 2 outside the control, following its corners.
         var outer = new FrameworkElementFactory(typeof(Border));
-        outer.SetValue(FrameworkElement.MarginProperty, new Thickness(-3));
+        outer.SetValue(FrameworkElement.MarginProperty, new Thickness(-4));
         outer.SetValue(Border.BorderThicknessProperty, new Thickness(2));
-        outer.SetValue(Border.CornerRadiusProperty, new CornerRadius(Math.Min(radius.TopLeft, 100) + 3));
+        outer.SetValue(Border.CornerRadiusProperty, new CornerRadius(Math.Min(radius.TopLeft, 100) + 4));
         outer.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.FocusOuter);
-        var inner = new FrameworkElementFactory(typeof(Border));
-        inner.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        inner.SetValue(Border.CornerRadiusProperty, new CornerRadius(Math.Min(radius.TopLeft, 100) + 1));
-        inner.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.FocusInner);
-        outer.AppendChild(inner);
         var style = new Style(typeof(Control));
         style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(Control)) { VisualTree = outer }));
         style.Seal();

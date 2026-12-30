@@ -82,6 +82,7 @@ public static class WindowTheme
         Put(ThemeKeys.TextSecondary, s.Dim);
         Put(ThemeKeys.TextTertiary, s.Faint);
         Put(ThemeKeys.TextLink, accent);
+        Put(ThemeKeys.FocusOuter, accent);
         Put(ThemeKeys.PanelBackground, s.Card);
         Put(ThemeKeys.CardFill, s.Card);
         Put(ThemeKeys.CardStroke, s.Line);
