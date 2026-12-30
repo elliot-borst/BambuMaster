@@ -105,12 +105,13 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
         var columns = units.Count == 1 ? 1 : 2;
         // A rack has more than one row of slots.
         var slotRows = (Math.Max(4, ams.Select(u => u.Spools.Count).DefaultIfEmpty(0).Max()) + 3) / 4;
-        var grid = new Grid { VerticalAlignment = VerticalAlignment.Stretch };
+        // Every row carries the gap below it, so their cards are equally tall; the grid takes the last one back.
+        var grid = new Grid { VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(0, 0, 0, -UnitGap) };
         for (var c = 0; c < columns; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         for (var i = 0; i < units.Count; i++)
         {
             if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MaxHeight = MaxUnitHeight * slotRows + UnitGap });
-            units[i].Margin = new Thickness(i % columns == 0 ? 0 : UnitGap / 2, i < columns ? 0 : UnitGap, i % columns == columns - 1 ? 0 : UnitGap / 2, 0);
+            units[i].Margin = new Thickness(i % columns == 0 ? 0 : UnitGap / 2, 0, i % columns == columns - 1 ? 0 : UnitGap / 2, UnitGap);
             grid.Children.Add(Ui.At(units[i], i % columns, i / columns));
         }
         return grid;
