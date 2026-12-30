@@ -455,22 +455,26 @@ public sealed class WidgetCard : FrameworkElement
     /// right; while heating "164° → 220°" takes the label's place. Returns the row's bottom (slimTemps).</summary>
     private double DrawSlimTemps(DrawingContext dc, Model m, double y)
     {
-        const double P = 16, W = 348, tileW = (W - 8 * 2) / 3, tileH = 26;
+        const double P = 16, tileH = 26;
+        // "Left nozzle" fits beside three digits.
+        double[] widths = [122, 101, 109];
+        var x = P;
         var temps = m.S.Temps.Take(3).ToList();
         for (var i = 0; i < temps.Count; i++)
         {
             var t = temps[i];
-            var x = P + i * (tileW + 8);
+            var tileW = widths[i];
+            if (i > 0) x += widths[i - 1] + 8;
             dc.DrawRoundedRectangle(Brush(Tile), null, new Rect(x, y, tileW, tileH), 9, 9);
-            Icon(dc, t.Kind, x + 9, y + 8, 10, t.Target is null ? SecondaryIcon : Hex(t.Color), t.Target is null ? SecondaryAlpha : 1);
+            Icon(dc, t.Kind, x + 8, y + 8, 10, t.Target is null ? SecondaryIcon : Hex(t.Color), t.Target is null ? SecondaryAlpha : 1);
             var heating = Num(t.Value) is { } tv && Num(t.Target) is { } tt && Math.Abs(tv - tt) > 2;
             var text = heating ? $"{t.Value} → {t.Target}" : t.Value;
             var (used, w, _) = Text(null, text, St.TileSmall, 0, 0, new());
-            Text(dc, text, St.TileSmall, x + tileW - 9, y + (tileH - used) / 2, new() { Align = TextAlignment.Right });
+            Text(dc, text, St.TileSmall, x + tileW - 8, y + (tileH - used) / 2, new() { Align = TextAlignment.Right });
             if (heating) continue;
-            var lw = tileW - 9 - 13 - w - 6 - 9;
+            var lw = tileW - 8 - 12 - w - 4 - 8;
             var lu = Text(null, t.Label, St.TileLabel, 0, 0, new() { W = lw }).Used;
-            Text(dc, t.Label, St.TileLabel, x + 22, y + (tileH - lu) / 2, new() { W = lw });
+            Text(dc, t.Label, St.TileLabel, x + 20, y + (tileH - lu) / 2, new() { W = lw });
         }
         return y + tileH;
     }
@@ -485,7 +489,7 @@ public sealed class WidgetCard : FrameworkElement
         {
             var unit = m.S.Units[u];
             var ux = P + u % 2 * (unitW + gap);
-            var uy = y + u / 2 * 72;
+            var uy = y + u / 2 * 76;
             double hw = 0;
             if (unit.Humidity is { } humidity)
             {

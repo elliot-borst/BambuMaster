@@ -30,13 +30,13 @@ Only what the owner sees says BambuMaster, so upstream changes still merge:
 There is no .NET on claudecode, so push the branch and build over `ssh astralhorizon` in `C:\GitHub\BambuMaster`:
 
     pwsh windows\build-local.ps1              # tests, sign, then build\installer\BambuMaster-<version>-windows-x64.exe
-    <installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART    # restarts the app if it was running
+    <installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART    # from the desktop session (below): it restarts the app
 
 - Signing needs SimplySign Desktop logged in on the PC (the owner's phone code); then it works over SSH too.
 - The .NET 10 SDK is in `%USERPROFILE%\.dotnet` only; the PATH one is 9.
 - FFmpeg's DLLs sit in `build\ffmpeg\win-x64` on the PC, with a copy in `mindforge:~/bambumaster-ffmpeg/out`. Rebuild with
   `windows/ffmpeg/build.sh` on MindForge (40 s) only when `windows/ffmpeg/` changes.
-- SSH has no desktop. Anything that opens a window (`--snapshot`, starting the app) needs a temporary scheduled task with
+- SSH has no desktop. Anything that opens a window (`--snapshot`, starting the app, the installer) needs a temporary scheduled task with
   `-LogonType Interactive`, unregistered afterwards.
 - `ViewportTests` fails on this PC in upstream's code too: software Direct3D runs out of memory. Real 3D works on the
   graphics card; check it with `BambuBar.exe --snapshot <dir>` (`model3d.txt`).

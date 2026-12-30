@@ -899,24 +899,26 @@ end
 
 -- Temperatures as one slim row (Large with several AMS units): the glyph and what it is, the value at the right; while
 -- heating "164° → 220°" takes the label's place.
-local function slimTemps(v, m, P, W, y)
-	local tileW, tileH = (W - 8 * 2) / 3, 26
+-- The widths fit "Left nozzle" beside three digits.
+local function slimTemps(v, m, P, y)
+	local widths, tileH = { 122, 101, 109 }, 26
+	local x, tileW = P, 0
 	for i = 1, min(3, #m.temps) do
 		local t = m.temps[i]
-		local x = P + (i - 1) * (tileW + 8)
+		x, tileW = i == 1 and P or x + tileW + 8, widths[i]
 		local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
 		v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,9 | Fill Color %s | StrokeWidth 0",
 			n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
-		v:icon("TileIcon" .. i, t.kind, x + 9, y + 8, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
+		v:icon("TileIcon" .. i, t.kind, x + 8, y + 8, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
 		local tv, tt = BB.num(t.value), BB.num(t.target)
 		local heating = tv and tt and abs(tv - tt) > 2
 		local text = heating and (t.value .. " → " .. t.target) or (t.value or "")
-		local used, w = v:text("TileValue" .. i, "tileSmall", text, x + tileW - 9, 0, { measureOnly = true })
-		v:text("TileValue" .. i, "tileSmall", text, x + tileW - 9, y + (tileH - used) / 2, { align = "Right" })
+		local used, w = v:text("TileValue" .. i, "tileSmall", text, x + tileW - 8, 0, { measureOnly = true })
+		v:text("TileValue" .. i, "tileSmall", text, x + tileW - 8, y + (tileH - used) / 2, { align = "Right" })
 		if not heating then
-			local lw = tileW - 9 - 13 - w - 6 - 9
-			local lu = v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 22, 0, { w = lw, measureOnly = true })
-			v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 22, y + (tileH - lu) / 2, { w = lw })
+			local lw = tileW - 8 - 12 - w - 4 - 8
+			local lu = v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 20, 0, { w = lw, measureOnly = true })
+			v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 20, y + (tileH - lu) / 2, { w = lw })
 		end
 	end
 	return y + tileH
@@ -930,7 +932,7 @@ local function unitGrid(v, m, P, W, y)
 	for u = 1, min(4, #m.units) do
 		local unit = m.units[u]
 		local ux = P + ((u - 1) % 2) * (unitW + gap)
-		local uy = y + floor((u - 1) / 2) * 72
+		local uy = y + floor((u - 1) / 2) * 76
 		local id = u == 1 and "" or tostring(u)
 		local hw = 0
 		if unit.humidity then
@@ -966,7 +968,7 @@ function BB.viewLarge(m, ctx)
 	local bottom = 380 - P
 	if m.live then
 		if #m.units > 1 then
-			unitGrid(v, m, P, W, slimTemps(v, m, P, W, rowBottom + 10) + 10)
+			unitGrid(v, m, P, W, slimTemps(v, m, P, rowBottom + 10) + 10)
 		else
 			-- Temperature tiles
 			local y = rowBottom + 14
