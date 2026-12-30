@@ -198,6 +198,19 @@ T.test("Large: tiles, AMS, footer; the info box when not live", function()
 	T.ok(not shown(v, "Tile1"))
 end)
 
+T.test("each skin's window fits its card and 16 px around it", function()
+	for size, d in pairs(BB.SIZES) do
+		local f = assert(io.open(T.RES .. "../" .. size .. "/" .. size .. ".ini", "rb"))
+		local ini = f:read("*a")
+		f:close()
+		local function value(key) return tonumber(ini:match("\n" .. key .. "=(%d+)")) end
+		T.eq(value("CardW"), d.w, size .. " card width")
+		T.eq(value("CardH"), d.h, size .. " card height")
+		T.eq(value("SkinWidth"), d.w + 32, size .. " window width")
+		T.eq(value("SkinHeight"), d.h + 32, size .. " window height")
+	end
+end)
+
 T.test("Large: four AMS units, every spool with its percentage, clear of the footer, no spools in the top row", function()
 	local function four(s)
 		s.temps = { { label = "Right nozzle", value = "220°", target = "220°", color = "#FF7A4D", kind = "nozzle", side = "right" },
