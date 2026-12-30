@@ -7,7 +7,7 @@ using BambuBar.Core.Model;
 namespace BambuBar.Tray;
 
 /// <summary>
-/// The tray icon: BambuMaster's purple tile with a dark printer whose print grows on the bed with the job, a pause or
+/// The tray icon: BambuMaster's purple tile with a dark printer, its AMS on top, whose print grows on the bed with the job, a pause or
 /// alert mark when needed, a grey tile while offline. In "show %" mode the percentage is drawn instead of the printer, as
 /// Windows can't put text beside a tray icon (ledger D2), over a bar that fills with the print. The same 64-unit geometry
 /// and colours as the app's icon (tools/make-icon.py): change both together.
@@ -53,7 +53,7 @@ public static class TrayGlyph
             var inset = pixels <= 24 ? 64.0 / pixels : 2;
             dc.DrawRoundedRectangle(look.Offline ? Grey : Purple, null, new Rect(inset, inset, 64 - 2 * inset, 64 - 2 * inset), 14, 14);
             if (look.Percent is { } percent) DrawPercent(dc, percent, step / 20.0);
-            else DrawPrinter(dc, look.State, step / 20.0);
+            else DrawPrinter(dc, look.State, step / 20.0, spools: pixels >= 32);
             if (look.Alert && !look.Offline && look.State != JobState.Failed) DrawAlert(dc);
             dc.Pop();
         }
@@ -64,24 +64,37 @@ public static class TrayGlyph
         return bitmap;
     }
 
-    private static void DrawPrinter(DrawingContext dc, JobState? state, double fill)
+    private static void DrawPrinter(DrawingContext dc, JobState? state, double fill, bool spools)
     {
+        // The AMS on top, its spools as holes where there are pixels for them.
+        Geometry ams = new RectangleGeometry(new Rect(15, 7, 34, 13), 5, 5);
+        if (spools)
+        {
+            foreach (var x in new[] { 23.5, 32, 40.5 })
+                ams = new CombinedGeometry(GeometryCombineMode.Exclude, ams, new EllipseGeometry(new Point(x, 13.6), 2.6, 2.6));
+        }
+        dc.DrawGeometry(Ink, null, ams);
         dc.DrawGeometry(Ink, null, new CombinedGeometry(GeometryCombineMode.Exclude,
-            new RectangleGeometry(new Rect(10, 10, 44, 45), 6, 6), new RectangleGeometry(new Rect(17, 18, 30, 30), 2, 2)));
+            new RectangleGeometry(new Rect(10, 22, 44, 35), 5, 5), new RectangleGeometry(new Rect(16, 27, 32, 24), 2, 2)));
         switch (state)
         {
             case JobState.Paused:
-                foreach (var x in new[] { 23.5, 34.5 }) dc.DrawRoundedRectangle(Ink, null, new Rect(x, 23, 6, 20), 1.5, 1.5);
+                foreach (var x in new[] { 24.0, 34 }) dc.DrawRoundedRectangle(Ink, null, new Rect(x, 30.5, 6, 17), 1.5, 1.5);
                 return;
             case JobState.Failed:
-                DrawMark(dc, Ink, new Point(32, 33), 22);
+                DrawMark(dc, Ink, new Point(32, 39), 19);
                 return;
         }
-        dc.DrawRoundedRectangle(Ink, null, new Rect(25, 14, 14, 11), 2, 2);
-        dc.DrawGeometry(Ink, null, Polygon(new(27, 24), new(37, 24), new(33.5, 30), new(30.5, 30)));
-        // The print: as tall as the job is far, whole when nothing is printing (the app's icon).
-        var part = state is JobState.Printing or JobState.Preparing ? Math.Max(0.15, fill) : 1;
-        dc.DrawGeometry(Ink, null, Polygon(new(22 + 4 * part, 48 - 14 * part), new(42 - 4 * part, 48 - 14 * part), new(42, 48), new(22, 48)));
+        dc.DrawRectangle(Ink, null, new Rect(28, 25, 8, 7));
+        dc.DrawGeometry(Ink, null, Polygon(new(28, 31.5), new(36, 31.5), new(32, 37)));
+        // The print: as tall as the job is far; the app icon's when nothing is printing.
+        var height = state switch
+        {
+            JobState.Printing or JobState.Preparing => 2 + 10 * fill,
+            JobState.Finished => 12,
+            _ => 8,
+        };
+        dc.DrawRectangle(Ink, null, new Rect(22, 51 - height, 20, height + 1));
     }
 
     /// <summary>A red badge in the top right corner, ringed in the dark ink so it stands off the purple.</summary>

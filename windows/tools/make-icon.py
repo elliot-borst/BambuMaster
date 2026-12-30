@@ -3,7 +3,7 @@
 
     python3 windows/tools/make-icon.py        # needs Pillow
 
-A purple gradient tile with a dark printer cut into it (frame, nozzle, print on the bed), in the family of DeviceMaster's
+A purple gradient tile with a dark printer and its AMS cut into it, in the family of DeviceMaster's
 and StarMaster's icons. The same 64-unit geometry and colours as Tray/TrayGlyph.cs, which draws the live tray icon: change
 both together. Each size is drawn at 8x and scaled down; up to 24 px the tile keeps a 1 px clear border.
 """
@@ -45,14 +45,17 @@ def draw(size):
     def rect(x0, y0, x1, y1, r, v=255):
         d.rounded_rectangle([x0 * u, y0 * u, x1 * u - 1, y1 * u - 1], radius=r * u, fill=v)
 
-    def poly(*points):
-        d.polygon([(x * u, y * u) for x, y in points], fill=255)
-
-    rect(10, 10, 54, 55, 6)
-    rect(17, 18, 47, 48, 2, 0)
-    rect(25, 14, 39, 25, 2)
-    poly((27, 24), (37, 24), (33.5, 30), (30.5, 30))
-    poly((26, 34), (38, 34), (42, 48), (22, 48))
+    # The AMS on top, its spools as holes where there are pixels for them.
+    rect(15, 7, 49, 20, 5)
+    if size >= 32:
+        for x in (23.5, 32, 40.5):
+            d.ellipse([(x - 2.6) * u, 11 * u, (x + 2.6) * u, 16.2 * u], fill=0)
+    # The printer: body, window, nozzle, print on the bed.
+    rect(10, 22, 54, 57, 5)
+    rect(16, 27, 48, 51, 2, 0)
+    rect(28, 25, 36, 32, 1)
+    d.polygon([(x * u, y * u) for x, y in ((28, 31.5), (36, 31.5), (32, 37))], fill=255)
+    rect(22, 43, 42, 52, 1)
     img.paste(Image.new("RGBA", (s, s), INK + (255,)), (0, 0), printer)
     return img.resize((size, size), Image.LANCZOS)
 
