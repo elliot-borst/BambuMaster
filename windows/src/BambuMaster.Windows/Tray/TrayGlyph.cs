@@ -57,11 +57,30 @@ public static class TrayGlyph
             if (look.Alert && !look.Offline && look.State != JobState.Failed) DrawAlert(dc);
             dc.Pop();
         }
+        var bitmap = Rasterize(visual, pixels);
+        // A blank one is never kept: the next try may work.
+        if (!IsBlank(bitmap)) Cache[key] = bitmap;
+        return bitmap;
+    }
+
+    /// <summary>Turns the drawing into pixels; a test puts its own in.</summary>
+    internal static Func<DrawingVisual, int, BitmapSource> Rasterize { get; set; } = Draw;
+
+    internal static BitmapSource Draw(DrawingVisual visual, int pixels)
+    {
         var bitmap = new RenderTargetBitmap(pixels, pixels, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();
-        Cache[key] = bitmap;
         return bitmap;
+    }
+
+    /// <summary>Nothing was drawn. WPF does that without an error while Windows' graphics aren't ready, as right after
+    /// sign-in. The tile covers the middle in every look, so one clear pixel there tells.</summary>
+    internal static bool IsBlank(BitmapSource bitmap)
+    {
+        var pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(bitmap.PixelWidth / 2, bitmap.PixelHeight / 2, 1, 1), pixel, 4, 0);
+        return pixel[3] == 0;
     }
 
     private static void DrawPrinter(DrawingContext dc, JobState? state, double fill, bool spools)
