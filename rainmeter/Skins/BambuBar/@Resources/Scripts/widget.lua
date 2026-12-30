@@ -66,6 +66,7 @@ BB.styles = {
 	dialPct = { face = "num", px = 18, weight = 700, lh = 1.1, pct = { px = 9.5, color = "sec" } },
 	name = { face = "text", px = 12, weight = 600, color = "sec", lh = 1.25 },
 	status = { face = "text", px = 11.5, weight = 600, lh = 1.25 },
+	top = { face = "text", px = 14, weight = 600, lh = 1.25 },
 	headline = { face = "text", px = 16, weight = 600, lh = 1.25 },
 	pct = { face = "num", px = 32, weight = 600, lh = 1.08, pct = { px = 16, color = "sec" } },
 	layers = { face = "num", px = 11.5, weight = 600, color = "sec", lh = 1.25 },
@@ -815,14 +816,16 @@ end
 
 -- ------------------------------------------------------------------------------------- Medium / Large
 
--- The header line: printer name, then the state (dot + caption), a spinner or a key. Returns its height.
-local function headerRow(v, m, colX, colW, y)
+-- The header line: printer name, then the state (dot + caption), a spinner or a key. Large (`oneLine`) has the job's
+-- name between them, all in one font and size. Returns its height.
+local function headerRow(v, m, colX, colW, y, oneLine)
 	local geo, right = v.geo, colX + colW
-	local hh = 15
+	local hh = oneLine and 18 or 15
+	local nameStyle, statusStyle = oneLine and "top" or "name", oneLine and "top" or "status"
 	local rightW = 0
 	if m.live then
-		local used, w = v:text("Status", "status", m.caption or "", right, 0, { measureOnly = true })
-		v:text("Status", "status", m.caption or "", right, y + (hh - used) / 2, { align = "Right", color = m.captionColor })
+		local used, w = v:text("Status", statusStyle, m.caption or "", right, 0, { measureOnly = true })
+		v:text("Status", statusStyle, m.caption or "", right, y + (hh - used) / 2, { align = "Right", color = m.captionColor })
 		local dotCx = right - w - 5 - 3 -- 6 px dot, 5 px before the caption
 		v:shape("Dot", dotCx - 5, y + hh / 2 - 5, BB.dotOptions(m.stateColor))
 		geo.dot = { cx = dotCx, cy = y + hh / 2, color = m.stateColor }
@@ -835,8 +838,19 @@ local function headerRow(v, m, colX, colW, y)
 		v:icon("HeaderIcon", "key", right - 13, y + 1, 13, BB.C.paused)
 		rightW = 13 + 8
 	end
-	local nameUsed = v:text("Name", "name", m.name or "", colX, 0, { measureOnly = true })
-	v:text("Name", "name", m.name or "", colX, y + (hh - nameUsed) / 2, { w = colW - rightW })
+	local nameUsed, nameW = v:text("Name", nameStyle, m.name or "", colX, 0, { measureOnly = true })
+	-- "Ready", "Finished" as the job's name would only repeat the status.
+	local job = oneLine and m.headline or ""
+	if m.live and job == m.caption then job = "" end
+	local w = colW - rightW
+	if job ~= "" then
+		-- A long printer name leaves the job at least 60 % of the line.
+		local nw = min(ceil(nameW) + 1, w * 0.4)
+		local jx = nameW > 0 and nw + 10 or 0
+		v:text("Headline", nameStyle, job, colX + jx, y + (hh - nameUsed) / 2, { w = w - jx })
+		w = nw
+	end
+	v:text("Name", nameStyle, m.name or "", colX, y + (hh - nameUsed) / 2, { w = w, color = BB.C.sec })
 	return hh
 end
 
@@ -902,15 +916,17 @@ function BB.viewMedium(m, ctx)
 	return v
 end
 
--- Large's top: the header line, the job, then the percentage with the time left beside it and layers and finish time at
+-- Large's top: the header line with the job, then the percentage with the time left beside it and layers and finish time at
 -- the right, over a full-width bar. No printer picture. Returns the bottom.
 local function largeHeader(v, m, P, W, top)
 	local right = P + W
-	local y = top + headerRow(v, m, P, W, top) + 3
-	y = y + v:text("Headline", "headline", m.headline or "", P, y, { w = W })
+	local y = top + headerRow(v, m, P, W, top, true)
 	if not (m.live and m.active) then
+		local line = m.stateLine or ""
+		if line == "" or line == m.caption or line == m.headline then return y end
 		return y + 2 + v:text("Line2", "line2", m.stateLine or "", P, y + 2, { w = W, lines = 2 })
 	end
+	y = y + 2
 	local pctUsed, pctW = v:text("Pct", "pct", m.percent .. "%", P, y, {})
 	v.geo.pct = true
 	local base = y + pctUsed - 4 -- the small texts' bottom, near the big number's baseline
@@ -965,7 +981,7 @@ local function tempStrip(v, m, P, W, y)
 end
 
 -- Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and percent left.
--- The rows share the height between `top` and `limit` evenly. Cell<n> is the area a unit is dragged by (Press, Over,
+-- The rows share the height between `top` and `limit` evenly; with plenty of it the spools grow. Cell<n> is the area a unit is dragged by (Press, Over,
 -- Drop below); the state file needs every unit's id for that.
 local UNIT_H = 70
 local function unitGrid(v, m, P, W, top, limit)
@@ -973,15 +989,18 @@ local function unitGrid(v, m, P, W, top, limit)
 	local unitW = (W - gap) / 2
 	local count = min(4, #m.units)
 	local rows = ceil(count / 2)
-	local pad = max(4, (limit - top - rows * UNIT_H) / (rows + 1))
+	local free = limit - top - rows * UNIT_H
+	local grow = max(0, min(10, (free - 24 * (rows + 1)) / rows))
+	local unitH = UNIT_H + grow
+	local pad = max(4, (free - rows * grow) / (rows + 1))
 	local slot = 0
 	for u = 1, count do
 		local unit = m.units[u]
 		local ux = P + ((u - 1) % 2) * (unitW + gap)
-		local uy = top + pad + floor((u - 1) / 2) * (UNIT_H + pad)
+		local uy = top + pad + floor((u - 1) / 2) * (unitH + pad)
 		local id = u == 1 and "" or tostring(u)
 		if m.canOrder then
-			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, UNIT_H + 10, m.drag and
+			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, unitH + 10, m.drag and
 				(m.drag.over == u and u ~= m.drag.from and "over" or u == m.drag.from and "from") or nil))
 		end
 		local hw = 0
@@ -994,7 +1013,7 @@ local function unitGrid(v, m, P, W, top, limit)
 		local spools = unit.spools or {}
 		local n = min(8, #spools)
 		local colW = unitW / max(n, 4)
-		local d = min(24, colW - 3)
+		local d = min(24 + grow, colW - 3)
 		for i = 1, n do
 			slot = slot + 1
 			if slot > 16 then return end
