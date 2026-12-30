@@ -818,7 +818,8 @@ internal sealed record ShowcasePrinter(string Name, string Model, List<AmsUnit> 
         var loaded = status?.AllSpools.Where(s => s.IsLoaded).ToList() ?? [];
         // The spool in use if it's printing, else the first loaded one that isn't white, so the part has a real colour.
         var active = status?.ActiveSpool?.Id ?? loaded.FirstOrDefault(s => Palette.Luminance(s.Color) < 0.85)?.Id ?? loaded.FirstOrDefault()?.Id;
-        return new ShowcasePrinter(session?.Config.Name ?? "P2S Workshop", session?.Config.ModelName ?? "P2S", status?.Ams ?? [],
+        return new ShowcasePrinter(session?.Config.Name ?? "P2S Workshop", session?.Config.ModelName ?? "P2S",
+            PrinterConfig.Ordered(status?.Ams ?? [], session?.Config.AmsOrder),
             status?.ExternalSpool is { IsLoaded: true } external ? external : null, active);
     }
 }

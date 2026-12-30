@@ -14,6 +14,8 @@ public sealed record PrinterSnapshot
     public required LinkState Link { get; init; }
     public PrinterStatus? Status { get; init; }
     public JobRecord? LastJob { get; init; }
+    /// <summary><see cref="PrinterConfig.AmsOrder"/>.</summary>
+    public IReadOnlyList<int>? AmsOrder { get; init; }
     public required DateTimeOffset SavedAt { get; init; }
 
     public static PrinterSnapshot Unconfigured(DateTimeOffset now) =>

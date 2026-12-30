@@ -119,7 +119,7 @@ T.test("art changes crossfade over 300 ms; the light over 400 ms", function()
 	T.runFrames()
 	T.eq(skin.options.ArtB.Hidden, "1")
 	T.ok(skin.options.ArtA.ImageName:find("art-ab62b01c6c975d2d.png", 1, true))
-	boot("Large", state("printing"))
+	boot("Medium", state("printing"))
 	step(state("printing", function(s) s.art = s.artUnlit; s.artUnlit = nil end))
 	T.eq(BB.G.anims.art.ms, 400)
 end)
@@ -218,6 +218,28 @@ T.test("no file at all: an 'Open Bambu Bar' card", function()
 	local skin = T.boot("Large", T.TMP .. ".missing", 1794323547)
 	Update()
 	T.eq(skin.options.Headline.Text, "Open Bambu Bar")
+end)
+
+T.test("Large: dragging an AMS unit onto another swaps them and tells the app", function()
+	local function four(s)
+		s.serial = "31B000000000001"
+		s.units = {}
+		for u = 1, 4 do s.units[u] = { id = u - 1, title = "Unit " .. u, spools = {} } end
+	end
+	local skin = boot("Large", state("printing", four))
+	skin.vars.BambuBarExe = "C:\\App\\BambuBar.exe"
+	Press(1); Over(4)
+	T.ok(skin.options.Card.LeftMouseUpAction:find("CancelDrag", 1, true), "letting go beside the units is no click")
+	Drop(4)
+	T.eq(skin.options.AmsTitle.Text, "Unit 4")
+	T.eq(skin.options.AmsTitle4.Text, "Unit 1")
+	T.eq(skin:bangCount("--ams-order 31B000000000001 3,1,2,0", 1, true), 1)
+	T.ok(skin.options.Card.LeftMouseUpAction:find("bambubar://", 1, true), "clicks open the app again")
+	Press(2); Hover(0); Drop(3)
+	T.eq(skin.options.AmsTitle2.Text, "Unit 2", "left the widget: nothing moves")
+	Press(2); Drop(2)
+	T.eq(skin.options.AmsTitle2.Text, "Unit 2", "a click moves nothing")
+	T.eq(skin:bangCount("bambubar://printer/"), 1)
 end)
 
 T.done()

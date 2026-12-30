@@ -184,6 +184,22 @@ public sealed class StoreTests : IDisposable
         Assert.Null(HmsCatalog.NormalizeCode(input));
 
     [Fact]
+    public void TheAmsOrderIsSavedAndNonsenseRefused()
+    {
+        const string serial = "22E00A000000001";
+        var store = Store();
+        On(() => store.Connect(Printer(serial, "Workshop"), "12345678"));
+        foreach (var bad in new[] { "", "1,", "0,0", "-1,0", "0,x" }) Assert.False(On(() => store.OrderAms(serial, bad)));
+        Assert.False(On(() => store.OrderAms("UNKNOWN", "1,0")));
+        Assert.True(On(() => store.OrderAms(serial, "2,0,3,1")));
+        var saved = new AppSettings(Path.Combine(_folder, "settings.json")).Get<List<PrinterConfig>>("printers")!;
+        Assert.Equal([2, 0, 3, 1], Assert.Single(saved).AmsOrder!);
+        // Setting the printer up again keeps it.
+        On(() => store.Connect(Printer(serial, "Workshop"), "12345678"));
+        Assert.Equal([2, 0, 3, 1], On(() => store.Session(serial)!.Config.AmsOrder)!);
+    }
+
+    [Fact]
     public void IgnoreCodeWorksWithoutActiveIssueSuppressesFutureStripsActiveDeduplicatesAndUnignores()
     {
         const string serial = "22E00A000000001";

@@ -200,6 +200,10 @@ end)
 
 T.test("Large: four AMS units, every spool with its percentage, clear of the footer, no spools in the top row", function()
 	local function four(s)
+		s.temps = { { label = "Right nozzle", value = "220°", target = "220°", color = "#FF7A4D", kind = "nozzle", side = "right" },
+			{ label = "Bed", value = "55°", color = "#FFB84D", kind = "bed" },
+			{ label = "Chamber", value = "31°", color = "#8CB3FF", kind = "chamber" },
+			{ label = "Left nozzle", value = "30°", color = "#FF7A4D", kind = "nozzle", side = "left" } }
 		s.units = {}
 		for u = 1, 4 do
 			local spools = {}
@@ -207,12 +211,19 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 				spools[i] = { label = "x", color = "#21CC6B", colors = { "#21CC6B" }, name = "PETG", amount = "1 kg",
 					remain = (u * 10 + i) .. "%", fraction = 0.5, active = u == 3 and i == 2, empty = false, tooltip = "Slot" }
 			end
-			s.units[u] = { title = "AMS 2 Pro " .. ("ABCD"):sub(u, u), humidity = (20 + u) .. "%", spools = spools }
+			s.units[u] = { id = u - 1, title = "AMS 2 Pro " .. ("ABCD"):sub(u, u), humidity = (20 + u) .. "%", spools = spools }
 		end
 	end
 	for _, scene in ipairs({ "printing", "preparing", "paused", "finished", "idle", "failed" }) do
 		local v = render(scene, "Large", 0, four)
 		T.eq(v.out.AmsTitle.Text, "AMS 2 Pro A")
+		T.ok(shown(v, "Cell1") and shown(v, "Cell4"), scene .. ": units can be dragged")
+		T.ok(not shown(v, "ArtA"), scene .. ": no picture")
+		T.eq(v.out.TileLabel1.Text, "Left nozzle", "left nozzle first")
+		T.eq(v.out.TileLabel2.Text, "Right nozzle")
+		T.eq(v.out.TileLabel4.Text, "Chamber")
+		T.ok(tonumber(v.out.Tile1.Y) + 44 < tonumber(v.out.AmsTitle.Y), scene .. ": tiles overlap")
+		T.ok(tonumber(v.out.SpoolMat1.Y) + 9.5 * 1.25 + 8 < tonumber(v.out.AmsTitle3.Y), scene .. ": rows too close")
 		T.eq(v.out.AmsTitle4.Text, "AMS 2 Pro D")
 		T.eq(v.out.AmsHum3.Text, "23%")
 		T.eq(v.out.SpoolAmt1.Text, "11%")

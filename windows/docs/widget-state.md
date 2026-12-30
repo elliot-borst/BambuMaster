@@ -45,10 +45,10 @@ camelCase JSON. `null` means "don't show".
 | `updatedAt`, `endsAt` | unix s? | Lua projects progress linearly from `progress` at `updatedAt` to 100 at `endsAt`, capped at 99 %, only while `printing`. |
 | `remainingMinutes` | int | Paused: shown as is. Printing: `ceil((endsAt − now) / 60)`, at least 0. |
 | `layers`, `layer`, `totalLayers` | string?, int | "170/305". |
-| `temps[]` | `{label, value, target, color, kind}` | Up to three tiles; `kind` picks the glyph (`nozzle`, `bed`, `chamber`, `fan`). |
+| `temps[]` | `{label, value, target, color, kind, side}` | Up to four: with two nozzles and a chamber, the idle nozzle is the fourth, which only Large with several AMS units draws. `kind` picks the glyph (`nozzle`, `bed`, `chamber`, `fan`); `side` is `left` or `right` for one of two nozzles. |
 | `ams` | `{title, humidity}`? | First AMS unit's header ("AMS 2 Pro A", "16%"). |
 | `spools[]` | see below | That unit's slots, in order. |
-| `units[]` | `{title, humidity, spools[]}` | Every AMS unit. With more than one, Large draws up to four in a grid, two a row. |
+| `units[]` | `{id, title, humidity, spools[]}` | Every AMS unit, in the order they were dragged into. With more than one, Large draws up to four in a grid, two a row; dropping one on another swaps them and runs `BambuBar.exe --ams-order <serial> <ids>`, which saves the order. |
 | `activeSpoolLine` | string? | "PLA Silk+ · A4". |
 | `issue` | `{text, severity}`? | Most severe issue; `serious` or `common`. |
 | `lastJob` | `{name, outcome, ago, took}`? | `ago` is at `savedAt` ("1h 05m ago"). |

@@ -240,6 +240,10 @@ function BB.model(s, now)
 		m.artUnlit = nil
 	end
 
+	-- The units can be dragged into another order when the app can be told which is which.
+	m.canOrder = #m.units > 1 and (m.serial or "") ~= ""
+	for _, u in ipairs(m.units) do if not u.id then m.canOrder = false end end
+
 	m.active = m.live and (m.state == "printing" or m.state == "preparing" or m.state == "paused")
 	m.progress = m.live and BB.projectedProgress(m, now) or 0
 	m.percent = floor(m.progress * 100 + 1e-9)
@@ -811,16 +815,9 @@ end
 
 -- ------------------------------------------------------------------------------------- Medium / Large
 
--- The top row, shared by Medium (180 high) and Large (its first 125 px). Returns the column's bottom.
-local function mediumInner(v, m, top, rowH, inLarge)
-	local P = 16
-	local colX, colW, right = 128, 236, 364
-	local geo = v.geo
-	v:art(m, P, top + (rowH - 116) / 2, 98, 116)
-	local bottom = top + rowH
-
-	-- Header: printer name, then the state (dot + caption), a spinner or a key.
-	local y = top
+-- The header line: printer name, then the state (dot + caption), a spinner or a key. Returns its height.
+local function headerRow(v, m, colX, colW, y)
+	local geo, right = v.geo, colX + colW
 	local hh = 15
 	local rightW = 0
 	if m.live then
@@ -840,6 +837,18 @@ local function mediumInner(v, m, top, rowH, inLarge)
 	end
 	local nameUsed = v:text("Name", "name", m.name or "", colX, 0, { measureOnly = true })
 	v:text("Name", "name", m.name or "", colX, y + (hh - nameUsed) / 2, { w = colW - rightW })
+	return hh
+end
+
+local function mediumInner(v, m, top, rowH)
+	local P = 16
+	local colX, colW, right = 128, 236, 364
+	local geo = v.geo
+	v:art(m, P, top + (rowH - 116) / 2, 98, 116)
+	local bottom = top + rowH
+
+	local y = top
+	local hh = headerRow(v, m, colX, colW, y)
 	y = y + hh + 3
 	y = y + v:text("Headline", "headline", m.headline or "", colX, y, { w = colW })
 
@@ -860,21 +869,18 @@ local function mediumInner(v, m, top, rowH, inLarge)
 			rw = w + 8
 		end
 		v:text("StateLine", "sline", m.stateLine or "", colX, y, { w = colW - rw })
-		if not inLarge then
-			local tx = colX
-			for i = 1, min(3, #m.temps) do
-				local t = m.temps[i]
-				local ty = bottom - 11.5 * 1.25
-				v:icon("TempIcon" .. i, t.kind, tx, ty + 2.2, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
-				local _, w = v:text("Temp" .. i, "tempInline", t.value or "", tx + 13, ty, {})
-				tx = tx + 13 + w + 12
-			end
+		local tx = colX
+		for i = 1, min(3, #m.temps) do
+			local t = m.temps[i]
+			local ty = bottom - 11.5 * 1.25
+			v:icon("TempIcon" .. i, t.kind, tx, ty + 2.2, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
+			local _, w = v:text("Temp" .. i, "tempInline", t.value or "", tx + 13, ty, {})
+			tx = tx + 13 + w + 12
 		end
 	else
 		y = y + 2
 		v:text("Line2", "line2", m.stateLine or "", colX, y, { w = colW, lines = 2 })
-		-- Large has every spool further down.
-		if m.live and not inLarge then
+		if m.live then
 			local x = colX
 			for i = 1, min(8, #m.spools) do
 				local sp = m.spools[i]
@@ -885,62 +891,106 @@ local function mediumInner(v, m, top, rowH, inLarge)
 			end
 		end
 	end
-	return bottom
 end
 
 function BB.viewMedium(m, ctx)
 	local v = BB.newView(ctx, "Medium")
 	v.geo = {}
-	mediumInner(v, m, 16, 148, false)
+	mediumInner(v, m, 16, 148)
 	-- No ring in this size: the finish pulse leaves the status dot instead, and travels further.
 	v.geo.pulse = v.geo.dot and { cx = v.geo.dot.cx, cy = v.geo.dot.cy, r = 3, width = 2, color = BB.C.finished, grow = 4 } or nil
 	return v
 end
 
--- Temperatures as one slim row (Large with several AMS units): the glyph and what it is, the value at the right; while
--- heating "164° → 220°" takes the label's place.
--- The widths fit "Left nozzle" beside three digits.
-local function slimTemps(v, m, P, y)
-	local widths, tileH = { 122, 101, 109 }, 26
-	local x, tileW = P, 0
-	for i = 1, min(3, #m.temps) do
-		local t = m.temps[i]
-		x, tileW = i == 1 and P or x + tileW + 8, widths[i]
+-- Large's top: the header line, the job, then the percentage with the time left beside it and layers and finish time at
+-- the right, over a full-width bar. No printer picture. Returns the bottom.
+local function largeHeader(v, m, P, W, top)
+	local right = P + W
+	local y = top + headerRow(v, m, P, W, top) + 3
+	y = y + v:text("Headline", "headline", m.headline or "", P, y, { w = W })
+	if not (m.live and m.active) then
+		return y + 2 + v:text("Line2", "line2", m.stateLine or "", P, y + 2, { w = W, lines = 2 })
+	end
+	local pctUsed, pctW = v:text("Pct", "pct", m.percent .. "%", P, y, {})
+	v.geo.pct = true
+	local base = y + pctUsed - 4 -- the small texts' bottom, near the big number's baseline
+	local lh = 11.5 * 1.25
+	local rw = 0
+	if m.finish then
+		local _, w = v:text("Finish", "slineRight", m.finish, right, base - lh, { align = "Right" })
+		rw = w
+	end
+	if m.layers then
+		local _, w = v:text("Layers", "layers", m.layers, right, m.finish and base - 2 * lh or base - lh, { align = "Right" })
+		rw = max(rw, w)
+	end
+	local sx = P + pctW + 10
+	v:text("StateLine", "sline", m.stateLine or "", sx, base - lh, { w = right - rw - 8 - sx })
+	y = y + pctUsed + 4
+	v.geo.bar = { w = W, tint = m.tint }
+	v:shape("Bar", P - 2, y - 2, {})
+	return y + 6
+end
+
+-- Temperatures in one row (Large with several AMS units): both nozzles, left one first, then the bed and chamber.
+local function tempStrip(v, m, P, W, y)
+	local temps, rest = {}, {}
+	for _, t in ipairs(m.temps) do
+		if t.side == "left" then table.insert(temps, 1, t)
+		elseif t.side == "right" then temps[#temps + 1] = t
+		else rest[#rest + 1] = t end
+	end
+	for _, t in ipairs(rest) do temps[#temps + 1] = t end
+	local n = min(4, #temps)
+	if n == 0 then return y end
+	local gap, tileH = 6, 44
+	local tileW = (W - gap * (n - 1)) / n
+	for i = 1, n do
+		local t = temps[i]
+		local x = P + (i - 1) * (tileW + gap)
 		local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
-		v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,9 | Fill Color %s | StrokeWidth 0",
+		v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,10 | Fill Color %s | StrokeWidth 0",
 			n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
-		v:icon("TileIcon" .. i, t.kind, x + 8, y + 8, 10, t.target and t.color or SEC_HEX, t.target and 1 or SEC_A)
+		v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 7, y + 6, { w = tileW - 12, fit = 0.8 })
+		local vy = y + 21
+		local used, w = v:text("TileValue" .. i, "tileSmall", t.value or "", x + 7, vy, {})
 		local tv, tt = BB.num(t.value), BB.num(t.target)
-		local heating = tv and tt and abs(tv - tt) > 2
-		local text = heating and (t.value .. " → " .. t.target) or (t.value or "")
-		local used, w = v:text("TileValue" .. i, "tileSmall", text, x + tileW - 8, 0, { measureOnly = true })
-		v:text("TileValue" .. i, "tileSmall", text, x + tileW - 8, y + (tileH - used) / 2, { align = "Right" })
-		if not heating then
-			local lw = tileW - 8 - 12 - w - 4 - 8
-			local lu = v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 20, 0, { w = lw, measureOnly = true })
-			v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 20, y + (tileH - lu) / 2, { w = lw })
+		if tv and tt and abs(tv - tt) > 2 then
+			local tu = v:text("TileTarget" .. i, "tileTarget", "→" .. t.target, x + 7 + w + 3, 0, { measureOnly = true })
+			v:text("TileTarget" .. i, "tileTarget", "→" .. t.target, x + 7 + w + 3, vy + used - tu - 1,
+				{ color = BB.rgba(t.color, 1) })
 		end
 	end
 	return y + tileH
 end
 
 -- Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and percent left.
-local function unitGrid(v, m, P, W, y)
-	local gap = 12
+-- The rows share the height between `top` and `limit` evenly. Cell<n> is the area a unit is dragged by (Press, Over,
+-- Drop below); the state file needs every unit's id for that.
+local UNIT_H = 70
+local function unitGrid(v, m, P, W, top, limit)
+	local gap = 24
 	local unitW = (W - gap) / 2
+	local count = min(4, #m.units)
+	local rows = ceil(count / 2)
+	local pad = max(4, (limit - top - rows * UNIT_H) / (rows + 1))
 	local slot = 0
-	for u = 1, min(4, #m.units) do
+	for u = 1, count do
 		local unit = m.units[u]
 		local ux = P + ((u - 1) % 2) * (unitW + gap)
-		local uy = y + floor((u - 1) / 2) * 76
+		local uy = top + pad + floor((u - 1) / 2) * (UNIT_H + pad)
 		local id = u == 1 and "" or tostring(u)
+		if m.canOrder then
+			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, UNIT_H + 10, m.drag and
+				(m.drag.over == u and u ~= m.drag.from and "over" or u == m.drag.from and "from") or nil))
+		end
 		local hw = 0
 		if unit.humidity then
 			local hu, w = v:text("AmsHum" .. id, "amsHum", unit.humidity, ux + unitW, uy, { align = "Right" })
 			v:icon("AmsHumIcon" .. id, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
 			hw = w + 13 + 6
 		end
-		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 3
+		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 5
 		local spools = unit.spools or {}
 		local n = min(8, #spools)
 		local colW = unitW / max(n, 4)
@@ -953,23 +1003,29 @@ local function unitGrid(v, m, P, W, y)
 			local o = BB.spoolOptions(sp, d, m.active and sp.active)
 			o.ToolTipText = BB.esc(sp.tooltip or "")
 			v:shape("Spool" .. slot, cx - d / 2, y1, o)
-			local ay = y1 + d + 1
+			local ay = y1 + d + 2
 			local used = v:text("SpoolAmt" .. slot, "unitAmt", sp.remain or "", cx, ay, { align = "Center", w = colW })
 			v:text("SpoolMat" .. slot, "unitMat", sp.name or "", cx, ay + (used or 0), { align = "Center", w = colW })
 		end
 	end
 end
 
+-- A unit's drag area: next to invisible (but there, for the mouse) until a drag marks it.
+function BB.cellOptions(w, h, mark)
+	local fill = mark == "over" and "FFFFFF2E" or mark == "from" and "FFFFFF14" or "FFFFFF01"
+	local line = mark == "over" and "FFFFFF8C" or "FFFFFF00"
+	return { Shape = fmt("Rectangle 1,1,%s,%s,10 | Fill Color %s | StrokeWidth 1 | Stroke Color %s",
+		n2(w - 2), n2(h - 2), fill, line) }
+end
+
 function BB.viewLarge(m, ctx)
 	local v = BB.newView(ctx, "Large")
 	v.geo = {}
 	local P, W = 16, 348
-	local rowBottom = mediumInner(v, m, P, 125, true)
+	local rowBottom = largeHeader(v, m, P, W, P)
 	local bottom = 380 - P
 	if m.live then
-		if #m.units > 1 then
-			unitGrid(v, m, P, W, slimTemps(v, m, P, rowBottom + 10) + 10)
-		else
+		if #m.units <= 1 then
 			-- Temperature tiles
 			local y = rowBottom + 14
 			local n = min(3, #m.temps)
@@ -1021,16 +1077,19 @@ function BB.viewLarge(m, ctx)
 		end
 
 		-- Footer: the most severe issue, else the last job
+		local footTop = 380
 		if m.issue and m.issue.text then
 			local tw = W - 13 - 6
 			local used = v:text("FootText", "foot", m.issue.text, P + 19, 0, { w = tw, lines = 2, measureOnly = true })
 			local fy = bottom - used
+			footTop = fy
 			v:text("FootText", "foot", m.issue.text, P + 19, fy, { w = tw, lines = 2 })
 			v:icon("FootIcon", "warn", P, fy + 1, 13, BB.C.paused)
 		elseif m.lastJob and m.lastJob.name then
 			local job = m.lastJob
 			local rw = 0
 			local fy = bottom - 11.5 * 1.25
+			footTop = fy
 			if job.ago then
 				local _, w = v:text("FootRight", "footRight", job.ago, P + W, fy, { align = "Right" })
 				rw = w + 8
@@ -1039,6 +1098,7 @@ function BB.viewLarge(m, ctx)
 			local ok = job.outcome == "finished"
 			v:icon("FootIcon", ok and "okCircle" or "xCircle", P, fy + 0.5, 13, ok and BB.C.finished or BB.C.failed)
 		end
+		if #m.units > 1 then unitGrid(v, m, P, W, tempStrip(v, m, P, W, rowBottom + 14), footTop) end
 	else
 		-- Not live: an info box that says what to do.
 		local text = m.info or m.stateLine or ""
@@ -1074,6 +1134,7 @@ for _, n in ipairs(BB.METERS.Medium) do
 end
 for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarget1", "Tile2", "TileIcon2",
 	"TileLabel2", "TileValue2", "TileTarget2", "Tile3", "TileIcon3", "TileLabel3", "TileValue3", "TileTarget3",
+	"Tile4", "TileLabel4", "TileValue4", "TileTarget4", "Cell1", "Cell2", "Cell3", "Cell4",
 	"AmsTitle", "AmsHumIcon", "AmsHum",
 	"Spool1", "SpoolMat1", "SpoolAmt1", "Spool2", "SpoolMat2", "SpoolAmt2",
 	"Spool3", "SpoolMat3", "SpoolAmt3", "Spool4", "SpoolMat4", "SpoolAmt4",
@@ -1230,6 +1291,7 @@ end
 -- Lays out the model and sends what changed. p = progress to draw (a tween may be running).
 local function show(m, p)
 	G.model = m
+	m.drag = G.drag
 	G.view = BB.render(m, G.size, ctx(), p or G.dispP or BB.dialValue(m, G.size), spinAngle())
 	G.dispP = p or BB.dialValue(m, G.size)
 	-- Art: during a crossfade ArtA keeps the old picture and ArtB fades the new one in over it.
@@ -1238,7 +1300,9 @@ local function show(m, p)
 	end
 	for name, o in pairs(G.view.out) do apply(name, o) end
 	if not G.anims.art then apply("ArtB", { Hidden = "1" }) end
-	apply("Card", { LeftMouseUpAction = "[\"" .. m.url .. "\"]" })
+	-- A unit let go beside the others stays where it was; it isn't a click on the card.
+	apply("Card", { LeftMouseUpAction = G.drag and "[!CommandMeasure MeasureScript \"CancelDrag()\"]"
+		or "[\"" .. m.url .. "\"]" })
 end
 
 local function stopSpinner()
@@ -1360,7 +1424,7 @@ function Initialize()
 	G.artDir = string.match(G.stateFile, "^(.*[\\/])") or ""
 	G.lineCache, G.measured, G.measuredCount = {}, {}, 0
 	G.applied, G.touched, G.anims, G.model, G.view, G.raw, G.state = {}, {}, {}, nil, nil, nil, nil
-	G.pending, G.artHold, G.hover, G.frameRunning, G.spinRunning = nil, nil, 0, false, false
+	G.pending, G.artHold, G.hover, G.frameRunning, G.spinRunning, G.drag = nil, nil, 0, false, false, nil
 	G.backgroundOpacity = backgroundOpacity(SKIN:GetVariable("WidgetBackgroundTransparency", "0"))
 	-- Segoe UI Variable ships with Windows 11 only; Windows 10 has Segoe UI (mockup O7).
 	local windir = os.getenv("WINDIR") or "C:\\Windows"
@@ -1446,6 +1510,7 @@ end
 -- MouseOverAction / MouseLeaveAction of the card.
 function Hover(on)
 	local to = on == 1 and 1 or 0
+	if to == 0 then CancelDrag() end
 	if G.model and not G.model.motion then
 		G.hover = to
 		apply("Card", BB.cardOptions(G.w, G.h, to, G.backgroundOpacity))
@@ -1453,4 +1518,52 @@ function Hover(on)
 		return
 	end
 	animate("hover", G.hover, to, BB.T.hover * abs(to - G.hover), BB.smooth)
+end
+
+-- Dragging an AMS unit onto another swaps the two (Large.ini: Cell<n>'s mouse actions). The widget shows the new order
+-- at once and the app keeps it (BambuBar.exe --ams-order), so the state file has it from then on.
+local function redraw()
+	if G.model and not G.pending then
+		show(G.model, G.dispP)
+		flush()
+	end
+end
+
+function Press(u)
+	if G.model and G.model.canOrder then
+		G.drag = { from = u, over = u }
+		redraw()
+	end
+end
+
+function Over(u)
+	if G.drag and G.drag.over ~= u then
+		G.drag.over = u
+		redraw()
+	end
+end
+
+function CancelDrag()
+	if G.drag then
+		G.drag = nil
+		redraw()
+	end
+end
+
+function Drop(u)
+	local drag, m = G.drag, G.model
+	if not drag then return end
+	CancelDrag()
+	if u == drag.from then
+		-- Not moved: a click, like anywhere else on the card.
+		SKIN:Bang("[\"" .. m.url .. "\"]")
+		return
+	end
+	local units = G.state and G.state.units
+	if not m.canOrder or not units or not units[u] or not units[drag.from] then return end
+	units[u], units[drag.from] = units[drag.from], units[u]
+	local ids = {}
+	for i, unit in ipairs(units) do ids[i] = fmt("%d", unit.id) end
+	present(BB.model(G.state, now()))
+	SKIN:Bang(fmt("[\"%s\" --ams-order %s %s]", SKIN:GetVariable("BambuBarExe", ""), m.serial, table.concat(ids, ",")))
 end

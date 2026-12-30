@@ -15,6 +15,17 @@ public sealed record PrinterConfig
     /// with Ignore next to an issue and removed on the Printer page settings. Null for printers saved by earlier versions.</summary>
     public List<string>? IgnoredIssues { get; init; }
 
+    /// <summary>The AMS units' ids in the order the widgets show them, set by dragging them on the Large widget. Null: as
+    /// the printer reports them.</summary>
+    public List<int>? AmsOrder { get; init; }
+
+    /// <summary><paramref name="units"/> in <paramref name="order"/>; units it doesn't name come last, as reported.</summary>
+    public static List<AmsUnit> Ordered(IEnumerable<AmsUnit> units, IReadOnlyList<int>? order)
+    {
+        var rank = (order ?? []).Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
+        return units.OrderBy(u => rank.GetValueOrDefault(u.Id, int.MaxValue)).ToList();
+    }
+
     public string ModelName => PrinterModel.NameFor(ModelCode, Serial);
     public PrinterModel? Model => PrinterModel.Find(ModelCode, Serial);
 
