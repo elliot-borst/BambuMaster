@@ -69,6 +69,8 @@ BB.styles = {
 	top = { face = "text", px = 14, weight = 600, lh = 1.25 },
 	headline = { face = "text", px = 16, weight = 600, lh = 1.25 },
 	pct = { face = "num", px = 32, weight = 600, lh = 1.08, pct = { px = 16, color = "sec" } },
+	statSmall = { face = "num", px = 13 * 0.88, weight = 600, lh = 1.25 },
+	stat = { face = "num", px = 13, weight = 600, lh = 1.25 },
 	layers = { face = "num", px = 11.5, weight = 600, color = "sec", lh = 1.25 },
 	sline = { face = "num", px = 11.5, weight = 600, lh = 1.25 },
 	slineRight = { face = "num", px = 11.5, weight = 600, color = "sec", lh = 1.25 },
@@ -265,6 +267,7 @@ function BB.model(s, now)
 	local first = string.match(m.detail or "", "^(.-) · ") or m.detail
 	if m.live and m.state == "printing" and s.finish then
 		m.finish = BB.fill(m.strings.done or "{0}", s.finish)
+		m.eta = BB.fill(m.strings.eta or "ETA {0}", s.finish)
 	elseif m.live and m.state == "printing" and first and first ~= "" and first ~= m.layers then
 		m.finish = first
 	end
@@ -847,8 +850,12 @@ local function headerRow(v, m, colX, colW, y, oneLine)
 	if job ~= "" then
 		-- A long printer name leaves the job at least 60 % of the line.
 		local nw = min(ceil(nameW) + 1, w * 0.4)
-		local jx = nameW > 0 and nw + 10 or 0
-		v:text("Headline", nameStyle, job, colX + jx, y + (hh - nameUsed) / 2, { w = w - jx })
+		-- Centred on the card, or as near to that as the printer's name and the status leave room for.
+		local from, to = colX + (nameW > 0 and nw + 10 or 0), colX + w
+		local _, jobW = v:text("Headline", nameStyle, job, 0, 0, { measureOnly = true })
+		jobW = min(ceil(jobW) + 1, to - from)
+		local cx = min(to - jobW / 2, max(from + jobW / 2, colX + colW / 2))
+		v:text("Headline", nameStyle, job, cx, y + (hh - nameUsed) / 2, { w = jobW, align = "Center" })
 		w = nw
 	end
 	v:text("Name", nameStyle, m.name or "", colX, y + (hh - nameUsed) / 2, { w = w, color = BB.C.sec })
@@ -917,8 +924,42 @@ function BB.viewMedium(m, ctx)
 	return v
 end
 
--- Large's top: the header line with the job, then the percentage with the time left beside it and layers and finish time at
--- the right, over a full-width bar. No printer picture. Returns the bottom.
+-- "57% – Layer 161/284 – 1h 03m left – ETA 3:28 PM": all one size, spread over the width with a dash in each gap.
+-- Smaller when it doesn't fit, and then the state (the only text without a set length) is cut. Returns the height.
+local function statsLine(v, m, P, W, y)
+	local items = { { "Pct", m.percent .. "%" } }
+	if m.layers then items[#items + 1] = { "Layers", BB.fill(m.strings.layer or "Layer {0}", m.layers) } end
+	if (m.stateLine or "") ~= "" then items[#items + 1] = { "StateLine", m.stateLine } end
+	if m.eta then items[#items + 1] = { "Finish", m.eta } end
+	local gaps, minGap = #items - 1, 16
+	local scale, total, used = 1, 0, 0
+	for _, s in ipairs({ 1, 0.88 }) do
+		scale, total = s, 0
+		for _, it in ipairs(items) do
+			local fo = BB.fontOptions("stat", s, v.ctx.faces)
+			it.w = ceil((v:measure(fo, it[2], nil))) + 1
+			total = total + it.w
+		end
+		if total + gaps * minGap <= W then break end
+	end
+	local over = total + gaps * minGap - W
+	if over > 0 then
+		for _, it in ipairs(items) do if it[1] == "StateLine" then it.w = max(20, it.w - over) end end
+		total = total - over
+	end
+	local gap = gaps > 0 and (W - total) / gaps or 0
+	local x = P
+	for i, it in ipairs(items) do
+		used = v:text(it[1], scale == 1 and "stat" or "statSmall", it[2], x, y, { w = it.w })
+		x = x + it.w
+		if i <= gaps then v:text("Dash" .. i, "stat", "–", x + gap / 2, y, { align = "Center", color = BB.C.sec }) end
+		x = x + gap
+	end
+	return used
+end
+
+-- Large's top: the header line with the job, then the stats over a full-width bar. No printer picture. Returns the
+-- bottom.
 local function largeHeader(v, m, P, W, top)
 	local right = P + W
 	local y = top + headerRow(v, m, P, W, top, true)
@@ -927,23 +968,9 @@ local function largeHeader(v, m, P, W, top)
 		if line == "" or line == m.caption or line == m.headline then return y end
 		return y + 2 + v:text("Line2", "line2", m.stateLine or "", P, y + 2, { w = W, lines = 2 })
 	end
-	y = y + 2
-	local pctUsed, pctW = v:text("Pct", "pct", m.percent .. "%", P, y, {})
+	y = y + 8
+	y = y + statsLine(v, m, P, W, y) + 7
 	v.geo.pct = true
-	local base = y + pctUsed - 4 -- the small texts' bottom, near the big number's baseline
-	local lh = 11.5 * 1.25
-	local rw = 0
-	if m.finish then
-		local _, w = v:text("Finish", "slineRight", m.finish, right, base - lh, { align = "Right" })
-		rw = w
-	end
-	if m.layers then
-		local _, w = v:text("Layers", "layers", m.layers, right, m.finish and base - 2 * lh or base - lh, { align = "Right" })
-		rw = max(rw, w)
-	end
-	local sx = P + pctW + 10
-	v:text("StateLine", "sline", m.stateLine or "", sx, base - lh, { w = right - rw - 8 - sx })
-	y = y + pctUsed + 4
 	v.geo.bar = { w = W, tint = m.tint }
 	v:shape("Bar", P - 2, y - 2, {})
 	return y + 6
@@ -1166,7 +1193,7 @@ for _, n in ipairs(BB.METERS.Medium) do
 end
 for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarget1", "Tile2", "TileIcon2",
 	"TileLabel2", "TileValue2", "TileTarget2", "Tile3", "TileIcon3", "TileLabel3", "TileValue3", "TileTarget3",
-	"Tile4", "TileLabel4", "TileValue4", "TileTarget4", "Cell1", "Cell2", "Cell3", "Cell4",
+	"Dash1", "Dash2", "Dash3", "Tile4", "TileLabel4", "TileValue4", "TileTarget4", "Cell1", "Cell2", "Cell3", "Cell4",
 	"AmsTitle", "AmsHumIcon", "AmsHum",
 	"Spool1", "SpoolMat1", "SpoolAmt1", "Spool2", "SpoolMat2", "SpoolAmt2",
 	"Spool3", "SpoolMat3", "SpoolAmt3", "Spool4", "SpoolMat4", "SpoolAmt4",

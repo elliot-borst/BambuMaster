@@ -108,6 +108,9 @@ public sealed record WidgetState
         public string DaysHours { get; init; } = "";
         public string Left { get; init; } = "";
         public string Done { get; init; } = "";
+        /// <summary>Large's stats line: "Layer 161/284" and "ETA 3:28 PM".</summary>
+        public string Layer { get; init; } = "Layer {0}";
+        public string Eta { get; init; } = "ETA {0}";
         /// <summary>The word under the Small widget's countdown ("left"); empty where the language has none.</summary>
         public string LeftWord { get; init; } = "";
         public string Last { get; init; } = "";
@@ -354,6 +357,7 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
                 DaysHours = Loc.Apply(Loc.T("%lldd %lldh"), "{0}", "{1}"),
                 Left = Loc.Apply(Loc.T("%@ left"), "{0}"),
                 Done = Loc.Apply(Loc.T("Done %@"), "{0}"),
+                Layer = Loc.Apply(Loc.T("Layer %@"), "{0}"),
                 LeftWord = Loc.T("left"),
                 Last = Loc.Apply(Loc.T("Last: %@"), "{0}"),
                 DoneWord = Loc.T("Done"),
