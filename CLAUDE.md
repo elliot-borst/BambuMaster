@@ -39,8 +39,8 @@ There is no .NET on claudecode, so push the branch and build over `ssh astralhor
   page). Change both, then `rainmeter/tests/run.sh` (LuaJIT; `pip install lupa` has one).
 - Check against the real printer: `BambuMaster.exe --probe <host> <serial> keychain 12` (`keychain` = the saved code).
 
-Before changing how anything in the window looks, or adding a page, card or control, read [DESIGN.md](DESIGN.md): colours, sizes,
-components, and the rule that every page fits one screen without scrolling.
+Before changing how anything in the window looks, or adding a page, card or control, read [DESIGN.md](DESIGN.md) and the
+shared guide it points to: colours, sizes, components, and the rule that every page fits one screen without scrolling.
 
 More detail: [docs/windows.md](docs/windows.md).
 
