@@ -208,7 +208,7 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		for u = 1, 4 do
 			local spools = {}
 			for i = 1, 4 do
-				spools[i] = { label = "x", color = "#21CC6B", colors = { "#21CC6B" }, name = "PETG", amount = "1 kg",
+				spools[i] = { label = "x", type = "PETG Basic", colorName = i ~= 4 and "Lake Blue" or nil, color = "#21CC6B", colors = { "#21CC6B" }, name = "PETG", amount = "1 kg",
 					remain = (u * 10 + i) .. "%", fraction = 0.5, active = u == 3 and i == 2, empty = false, tooltip = "Slot" }
 			end
 			s.units[u] = { id = u - 1, title = "AMS 2 Pro " .. ("ABCD"):sub(u, u), humidity = (20 + u) .. "%", spools = spools }
@@ -223,15 +223,18 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		T.eq(v.out.TileLabel2.Text, "Right nozzle")
 		T.eq(v.out.TileLabel4.Text, "Chamber")
 		T.ok(tonumber(v.out.Tile1.Y) + 44 < tonumber(v.out.AmsTitle.Y), scene .. ": tiles overlap")
-		T.ok(tonumber(v.out.SpoolMat1.Y) + 9.5 * 1.25 + 8 < tonumber(v.out.AmsTitle3.Y), scene .. ": rows too close")
+		T.ok(tonumber(v.out.SpoolCol4.Y) + 11 * 1.2 + 4 < tonumber(v.out.AmsTitle3.Y), scene .. ": rows too close")
 		T.eq(v.out.AmsTitle4.Text, "AMS 2 Pro D")
 		T.eq(v.out.AmsHum3.Text, "23%")
 		T.eq(v.out.SpoolAmt1.Text, "11%")
 		T.eq(v.out.SpoolAmt16.Text, "44%")
-		T.eq(v.out.SpoolMat16.Text, "PETG")
+		T.eq(v.out.SpoolCol1.Text, "Lake Blue")
+		T.eq(v.out.SpoolMat1.Text, "PETG Basic")
+		T.eq(v.out.SpoolCol16.Text, "PETG Basic", "no colour name: the type alone")
+		T.ok(not shown(v, "SpoolMat16"))
 		T.ok(not shown(v, "Swatch1"), scene .. ": no swatches")
 		if shown(v, "FootText") then
-			T.ok(tonumber(v.out.SpoolMat16.Y) + 9.5 * 1.25 <= tonumber(v.out.FootText.Y), scene .. ": footer overlaps")
+			T.ok(tonumber(v.out.SpoolMat15.Y) + 29 <= tonumber(v.out.FootText.Y), scene .. ": footer overlaps")
 		end
 	end
 	T.ok(shown(render("idle", "Medium", 0, four), "Swatch1"), "Medium keeps its swatches")

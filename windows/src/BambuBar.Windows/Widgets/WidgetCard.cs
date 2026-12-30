@@ -25,7 +25,7 @@ public sealed class WidgetCard : FrameworkElement
     {
         WidgetHost.Size.Small => new Size(180, 180),
         WidgetHost.Size.Medium => new Size(380, 180),
-        _ => new Size(380, 380),
+        _ => new Size(380, LargeHeight),
     };
 
     private WidgetState? _state;
@@ -446,9 +446,11 @@ public sealed class WidgetCard : FrameworkElement
         return y + 6;
     }
 
+    private const double LargeHeight = 470;
+
     private void DrawLarge(DrawingContext dc, Model m)
     {
-        const double P = 16, W = 348, bottom = 380 - P;
+        const double P = 16, W = 348, bottom = LargeHeight - P;
         var rowBottom = DrawLargeHeader(dc, m);
         if (!m.Live)
         {
@@ -467,7 +469,7 @@ public sealed class WidgetCard : FrameworkElement
         }
 
         // The most severe issue, else the last job.
-        double footTop = 380;
+        double footTop = LargeHeight;
         if (m.S.Issue is { } issue)
         {
             const double tw = W - 13 - 6;
@@ -513,17 +515,14 @@ public sealed class WidgetCard : FrameworkElement
         return y + tileH;
     }
 
-    /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and
-    /// percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly;
-    /// with plenty of it the spools grow (unitGrid).</summary>
+    /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's
+    /// name and type, and percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly
+    /// (unitGrid).</summary>
     private void DrawUnits(DrawingContext dc, Model m, double top, double limit)
     {
-        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, baseH = 70;
+        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, slotH = 29, unitH = 19 + 3 * slotH + 26;
         var rows = (Math.Min(4, m.S.Units.Count) + 1) / 2;
-        var free = limit - top - rows * baseH;
-        var grow = Math.Clamp((free - 24 * (rows + 1)) / rows, 0, 10);
-        var unitH = baseH + grow;
-        var pad = Math.Max(4, (free - rows * grow) / (rows + 1));
+        var pad = Math.Max(4, (limit - top - rows * unitH) / (rows + 1));
         var slot = 0;
         for (var u = 0; u < Math.Min(4, m.S.Units.Count); u++)
         {
@@ -537,19 +536,34 @@ public sealed class WidgetCard : FrameworkElement
                 Icon(dc, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SecondaryIcon, SecondaryAlpha);
                 hw = w + 13 + 6;
             }
-            var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 5;
+            var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 6;
             var spools = unit.Spools.Take(8).ToList();
-            var colW = unitW / Math.Max(spools.Count, 4);
-            var d = Math.Min(24 + grow, colW - 3);
+            // Four slots fill the unit with two lines each; a rack's seven get one line.
+            var rowH = 4 * slotH / Math.Max(spools.Count, 4);
+            var d = Math.Min(24, rowH - 3);
             for (var i = 0; i < spools.Count; i++)
             {
                 if (++slot > 16) return;
                 var sp = spools[i];
-                var cx = ux + (i + 0.5) * colW;
-                Spool(dc, cx - d / 2, y1, d, sp, active: m.Active && sp.Active);
-                var ay = y1 + d + 2;
-                var used = Text(dc, sp.Remain, St.UnitAmt, cx, ay, new() { Align = TextAlignment.Center, W = colW }).Used;
-                Text(dc, sp.Name, St.UnitMat, cx, ay + used, new() { Align = TextAlignment.Center, W = colW });
+                var mid = y1 + i * rowH + d / 2;
+                Spool(dc, ux, mid - d / 2, d, sp, active: m.Active && sp.Active);
+                double pw = 0;
+                if (sp.Remain.Length > 0)
+                {
+                    var (used, w, _) = Text(null, sp.Remain, St.UnitAmt, 0, 0, new());
+                    Text(dc, sp.Remain, St.UnitAmt, ux + unitW, mid - used / 2, new() { Align = TextAlignment.Right });
+                    pw = w + 4;
+                }
+                // "Desert Tan" over "PLA Matte"; a spool without a known colour name has its type alone.
+                var tx = ux + d + 7;
+                var tw = unitW - d - 7 - pw;
+                var kind = sp.Type ?? sp.Name;
+                var first = sp.ColorName ?? kind;
+                var h1 = Text(null, first, St.UnitCol, 0, 0, new() { W = tw, Fit = 0.85 }).Used;
+                var two = sp.ColorName is not null && rowH >= slotH;
+                var h2 = two ? Text(null, kind, St.UnitMat, 0, 0, new() { W = tw }).Used : 0;
+                Text(dc, first, St.UnitCol, tx, mid - (h1 + h2) / 2, new() { W = tw, Fit = 0.85, Color = sp.Empty ? SecondaryText : null });
+                if (two) Text(dc, kind, St.UnitMat, tx, mid - (h1 + h2) / 2 + h1, new() { W = tw });
             }
         }
     }
@@ -642,6 +656,7 @@ public sealed class WidgetCard : FrameworkElement
         public static readonly TextStyle AmsHum = new(false, 11, 500, Secondary: true);
         public static readonly TextStyle SpoolMat = new(false, 11, 600);
         public static readonly TextStyle SpoolAmt = new(true, 10.5, 600, Secondary: true);
+        public static readonly TextStyle UnitCol = new(false, 11, 600, Lh: 1.2);
         public static readonly TextStyle UnitMat = new(false, 9.5, 500, Secondary: true);
         public static readonly TextStyle UnitAmt = new(true, 11.5, 700, Lh: 1.2);
         public static readonly TextStyle TileSmall = new(true, 13, 600, Lh: 1.2);

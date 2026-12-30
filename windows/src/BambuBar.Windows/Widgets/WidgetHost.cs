@@ -171,7 +171,7 @@ public sealed partial class WidgetHost : IDisposable
         // The primary screen's scale: its physical width over WPF's logical one.
         var logical = System.Windows.SystemParameters.WorkArea.Width;
         var scale = logical > 0 ? Math.Max(1, area.Width / logical) : 1;
-        var (w, _) = size switch { Size.Small => (180, 180), Size.Medium => (380, 180), _ => (380, 380) };
+        var (w, _) = size switch { Size.Small => (180, 180), Size.Medium => (380, 180), _ => (380, 470) };
         var step = (int)Math.Round(24 * scale) * (existing % 8);
         var x = area.Right - (int)Math.Round((w + 32) * scale) - step;
         var y = area.Top + step;

@@ -28,7 +28,7 @@ local fmt, gsub, find, sub = string.format, string.gsub, string.find, string.sub
 -- ===================================================================================== constants
 
 BB.MARGIN = 16 -- transparent margin around the card (mockup: Small window 212 x 212)
-BB.SIZES = { Small = { w = 180, h = 180 }, Medium = { w = 380, h = 180 }, Large = { w = 380, h = 380 } }
+BB.SIZES = { Small = { w = 180, h = 180 }, Medium = { w = 380, h = 180 }, Large = { w = 380, h = 470 } }
 BB.STALE_AFTER = 30 * 60
 
 -- The Mac's widget palette (WidgetPalette in WidgetState.cs) and the mockup's tokens.
@@ -82,6 +82,7 @@ BB.styles = {
 	spoolMat = { face = "text", px = 11, weight = 600, lh = 1.25 },
 	spoolAmt = { face = "num", px = 10.5, weight = 600, color = "sec", lh = 1.25 },
 	unitMat = { face = "text", px = 9.5, weight = 500, color = "sec", lh = 1.25 },
+	unitCol = { face = "text", px = 11, weight = 600, lh = 1.2 },
 	unitAmt = { face = "num", px = 11.5, weight = 700, lh = 1.2 },
 	tileSmall = { face = "num", px = 13, weight = 600, lh = 1.2 },
 	foot = { face = "text", px = 11.5, weight = 500, lh = 1.25 },
@@ -980,27 +981,25 @@ local function tempStrip(v, m, P, W, y)
 	return y + tileH
 end
 
--- Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and percent left.
--- The rows share the height between `top` and `limit` evenly; with plenty of it the spools grow. Cell<n> is the area a unit is dragged by (Press, Over,
+-- Several AMS units: two a row, up to four, each with its humidity and per slot the filament, its colour's name and type, and percent left.
+-- The rows share the height between `top` and `limit` evenly. Cell<n> is the area a unit is dragged by (Press, Over,
 -- Drop below); the state file needs every unit's id for that.
-local UNIT_H = 70
+local SLOT_H = 29
+local UNIT_H = 19 + 3 * SLOT_H + 26
 local function unitGrid(v, m, P, W, top, limit)
 	local gap = 24
 	local unitW = (W - gap) / 2
 	local count = min(4, #m.units)
 	local rows = ceil(count / 2)
-	local free = limit - top - rows * UNIT_H
-	local grow = max(0, min(10, (free - 24 * (rows + 1)) / rows))
-	local unitH = UNIT_H + grow
-	local pad = max(4, (free - rows * grow) / (rows + 1))
+	local pad = max(4, (limit - top - rows * UNIT_H) / (rows + 1))
 	local slot = 0
 	for u = 1, count do
 		local unit = m.units[u]
 		local ux = P + ((u - 1) % 2) * (unitW + gap)
-		local uy = top + pad + floor((u - 1) / 2) * (unitH + pad)
+		local uy = top + pad + floor((u - 1) / 2) * (UNIT_H + pad)
 		local id = u == 1 and "" or tostring(u)
 		if m.canOrder then
-			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, unitH + 10, m.drag and
+			v:shape("Cell" .. u, ux - 8, uy - 5, BB.cellOptions(unitW + 16, UNIT_H + 10, m.drag and
 				(m.drag.over == u and u ~= m.drag.from and "over" or u == m.drag.from and "from") or nil))
 		end
 		local hw = 0
@@ -1009,22 +1008,36 @@ local function unitGrid(v, m, P, W, top, limit)
 			v:icon("AmsHumIcon" .. id, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SEC_HEX, SEC_A)
 			hw = w + 13 + 6
 		end
-		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 5
+		local y1 = uy + v:text("AmsTitle" .. id, "amsTitle", unit.title or "", ux, uy, { w = unitW - hw }) + 6
 		local spools = unit.spools or {}
 		local n = min(8, #spools)
-		local colW = unitW / max(n, 4)
-		local d = min(24 + grow, colW - 3)
+		-- Four slots fill the unit with two lines each; a rack's seven get one line.
+		local rowH = 4 * SLOT_H / max(n, 4)
+		local d = min(24, rowH - 3)
 		for i = 1, n do
 			slot = slot + 1
 			if slot > 16 then return end
 			local sp = spools[i]
-			local cx = ux + (i - 0.5) * colW
+			local mid = y1 + (i - 1) * rowH + d / 2
 			local o = BB.spoolOptions(sp, d, m.active and sp.active)
 			o.ToolTipText = BB.esc(sp.tooltip or "")
-			v:shape("Spool" .. slot, cx - d / 2, y1, o)
-			local ay = y1 + d + 2
-			local used = v:text("SpoolAmt" .. slot, "unitAmt", sp.remain or "", cx, ay, { align = "Center", w = colW })
-			v:text("SpoolMat" .. slot, "unitMat", sp.name or "", cx, ay + (used or 0), { align = "Center", w = colW })
+			v:shape("Spool" .. slot, ux, mid - d / 2, o)
+			local pw = 0
+			if (sp.remain or "") ~= "" then
+				local used, w = v:text("SpoolAmt" .. slot, "unitAmt", sp.remain, ux + unitW, 0, { measureOnly = true })
+				v:text("SpoolAmt" .. slot, "unitAmt", sp.remain, ux + unitW, mid - used / 2, { align = "Right" })
+				pw = w + 4
+			end
+			-- "Desert Tan" over "PLA Matte"; a spool without a known colour name has its type alone.
+			local tx = ux + d + 7
+			local tw = unitW - d - 7 - pw
+			local kind = sp.type or sp.name or ""
+			local first = sp.colorName or kind
+			local h1 = v:text("SpoolCol" .. slot, "unitCol", first, tx, 0, { w = tw, fit = 0.85, measureOnly = true })
+			local two = sp.colorName and rowH >= SLOT_H
+			local h2 = two and v:text("SpoolMat" .. slot, "unitMat", kind, tx, 0, { w = tw, measureOnly = true }) or 0
+			v:text("SpoolCol" .. slot, "unitCol", first, tx, mid - (h1 + h2) / 2, { w = tw, fit = 0.85, color = sp.empty and BB.C.sec or nil })
+			if two then v:text("SpoolMat" .. slot, "unitMat", kind, tx, mid - (h1 + h2) / 2 + h1, { w = tw }) end
 		end
 	end
 end
@@ -1042,7 +1055,7 @@ function BB.viewLarge(m, ctx)
 	v.geo = {}
 	local P, W = 16, 348
 	local rowBottom = largeHeader(v, m, P, W, P)
-	local bottom = 380 - P
+	local bottom = BB.SIZES.Large.h - P
 	if m.live then
 		if #m.units <= 1 then
 			-- Temperature tiles
@@ -1096,7 +1109,7 @@ function BB.viewLarge(m, ctx)
 		end
 
 		-- Footer: the most severe issue, else the last job
-		local footTop = 380
+		local footTop = BB.SIZES.Large.h
 		if m.issue and m.issue.text then
 			local tw = W - 13 - 6
 			local used = v:text("FootText", "foot", m.issue.text, P + 19, 0, { w = tw, lines = 2, measureOnly = true })
@@ -1168,6 +1181,7 @@ for _, n in ipairs({ "Tile1", "TileIcon1", "TileLabel1", "TileValue1", "TileTarg
 	"InfoBox", "InfoIcon", "InfoText" }) do
 	BB.METERS.Large[#BB.METERS.Large + 1] = n
 end
+for i = 1, 16 do BB.METERS.Large[#BB.METERS.Large + 1] = "SpoolCol" .. i end
 
 -- The complete view for a model: layout + the progress meters at value p + the spinner at `angle`.
 function BB.render(m, size, ctx, p, angle)
