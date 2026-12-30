@@ -6,7 +6,7 @@ local EN = T.state("printing").strings
 local DE = { lessThanMinute = "<1 min", minutes = "{0} min", hoursMinutes = "{0} h {1} min", daysHours = "{0} d {1} h",
 	left = "Noch {0}", done = "Fertig {0}" }
 
-T.test("English countdown, as the Mac's Format.duration", function()
+T.test("English countdown, as the Format.duration", function()
 	T.eq(BB.duration(0, EN), "<1m")
 	T.eq(BB.duration(-3, EN), "<1m")
 	T.eq(BB.duration(1, EN), "1m")

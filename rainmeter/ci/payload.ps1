@@ -1,4 +1,4 @@
-# The Rainmeter that Bambu Bar ships in Rainmeter\ (ledger D4, P5.2), on a Windows machine: downloads the installer
+# The Rainmeter that BambuMaster ships in Rainmeter\, on a Windows machine: downloads the installer
 # pinned in rainmeter/version.txt, checks its SHA-256, installs it portably into a work folder, and copies only what
 # our skins need to -Out. Rainmeter is unmodified: files are left out, none is changed.
 #   pwsh rainmeter/ci/payload.ps1 -Out build/windows/win-x64/Rainmeter [-SourceDir build/release]
@@ -6,7 +6,7 @@
 # ActionTimer, are built in, so no Plugins\), and Languages\1033.rmlang (English; Rainmeter falls back to 1033 when the
 # configured language is missing). Left out: SkinInstaller.exe, Plugins\, the other languages, Defaults\Skins and
 # Defaults\Layouts (illustro; Rainmeter only copies them when they exist), and Rainmeter.ini/Skins\ of the portable
-# install. Rainmeter is x64 only: the ARM64 app ships this same payload, run under emulation (D9).
+# install. Rainmeter is x64 only: the ARM64 app ships this same payload, run under emulation.
 # -SourceDir also saves the matching source there as rainmeter-<ver>-source.zip (GitHub's archive of the tag,
 # version.txt's source=), which every release carries (GPL-2.0).
 param(

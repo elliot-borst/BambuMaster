@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A mock Bambu Lab printer camera, for Bambu Bar's integration tests (scripts/integration-test.sh).
+"""A mock Bambu Lab printer camera, for BambuMaster's integration tests (scripts/integration-test.sh).
 
 Serves both of the printers' LAN camera protocols over TLS, with a self-signed certificate named after
-CAMERA_SERIAL (Bambu Bar accepts it only with --insecure-tls, or `insecure` in a test):
+CAMERA_SERIAL (BambuMaster accepts it only with --insecure-tls, or `insecure` in a test):
   322   RTSPS (X1, H2, P2S, X2D): DESCRIBE → SETUP → PLAY with Basic or Digest auth (user `bblp`), then RTP
         interleaved on the same connection, H.264 or H.265.
   6000  the JPEG stream (P1, A1): an 80-byte login, then JPEG frames behind 16-byte headers.
@@ -17,7 +17,7 @@ RTSP scenarios (a good one unless it says otherwise):
   h264-digest       Digest auth with qop=auth, the same stream.
   h265              Digest auth without qop, H.265.
   trickle           h264-digest, every write a few bytes long (responses and packets split anywhere).
-  negative-length   the DESCRIBE response says `Content-Length: -1` (crashed Bambu Bar, PR #3 review P1).
+  negative-length   the DESCRIBE response says `Content-Length: -1` (crashed BambuMaster, PR #3 review P1).
   huge-length       the DESCRIBE response says `Content-Length: 9223372036854775807`.
   vp8               the SDP offers VP8 only (was taken for H.264, review P3).
   split-fragment    a keyframe, then a unit whose first fragment and last fragment carry different RTP
@@ -40,7 +40,7 @@ CONTROL_PORT = int(os.environ.get("CONTROL_PORT", "8080"))
 CERTS = "/tmp/camera-certs"
 REALM = "Bambu Camera Simulator"
 
-# NAL units of a 32×32 H.264 and a 64×64 H.265 stream (ffmpeg, SEI removed), as in Tests/BambuBarTests.
+# NAL units of a 32×32 H.264 and a 64×64 H.265 stream (ffmpeg, SEI removed), as in Tests/BambuMasterTests.
 H264 = {"sps": "6742c00ad9096c044000000300400000030103c48992", "pps": "68cb83cb20",
         "idr": "658884053c98a0002053275d78", "p": "419a38097960"}
 H265 = {"vps": "40010c01ffff01600000030090000003000003001e928090",

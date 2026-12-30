@@ -42,12 +42,12 @@ foreach ($dll in ((Get-Content "$PSScriptRoot\ffmpeg\version.txt") -match '^dlls
 Push-Location $PSScriptRoot   # global.json is here
 try {
   if (-not $SkipTests) {
-    $env:BAMBUBAR_FFMPEG = $ffmpeg
-    Invoke-Checked 'Build tests' { & $dotnet build BambuBar.slnx -v q }
+    $env:BAMBUMASTER_FFMPEG = $ffmpeg
+    Invoke-Checked 'Build tests' { & $dotnet build BambuMaster.slnx -v q }
     '== Tests'
-    $core = "$PSScriptRoot\tests\BambuBar.Core.Tests\bin\Debug\net10.0-windows10.0.19041.0\BambuBar.Core.Tests.exe"
-    $integration = "$PSScriptRoot\tests\BambuBar.Integration.Tests\bin\Debug\net10.0\BambuBar.Integration.Tests.exe"
-    $n = 'BambuBar.Core.Tests'
+    $core = "$PSScriptRoot\tests\BambuMaster.Core.Tests\bin\Debug\net10.0-windows10.0.19041.0\BambuMaster.Core.Tests.exe"
+    $integration = "$PSScriptRoot\tests\BambuMaster.Integration.Tests\bin\Debug\net10.0\BambuMaster.Integration.Tests.exe"
+    $n = 'BambuMaster.Core.Tests'
     # The camera tests wait on real timers (35 s): beside the others, not before them.
     $results = @(
       @{ Exe = $core; Args = '-namespace', "$n.Camera" }
@@ -61,7 +61,7 @@ try {
     if ($results.Count -ne 3 -or ($results | Where-Object Code -ne 0)) { throw 'Tests failed' }
   }
   if (Test-Path $image) { Remove-Item -Recurse -Force $image }
-  Invoke-Checked 'Publish' { & $dotnet publish src/BambuBar.Windows -c Release -r win-x64 -o $image }
+  Invoke-Checked 'Publish' { & $dotnet publish src/BambuMaster.Windows -c Release -r win-x64 -o $image }
 
   '== FFmpeg, Rainmeter, notices'
   Copy-Item -Recurse $ffmpeg (Join-Path $image 'ffmpeg')
@@ -78,13 +78,13 @@ try {
   $isccSign = @()
   if (-not $Unsigned) {
     # Before the installer packs them; Inno signs the installer and its uninstaller.
-    $own = 'BambuBar.exe', 'BambuBar.dll', 'BambuBar.Core.dll' | ForEach-Object { Join-Path $image $_ }
+    $own = 'BambuMaster.exe', 'BambuMaster.dll', 'BambuMaster.Core.dll' | ForEach-Object { Join-Path $image $_ }
     Invoke-Checked 'Sign the app' { & $signtool @sign /q $own }
     $isccSign = "/Sbambumaster=`$q$signtool`$q $($sign -join ' ') `$f", '/DSignTool=bambumaster'
   }
 
   $version = .\tools\version.ps1
-  Invoke-Checked 'Installer' { & $iscc /Qp @isccSign "/DAppVersion=$version" /DArch=x64 "/DSourceDir=$image" "/DOutputDir=$repo\build\installer" installer\BambuBar.iss }
+  Invoke-Checked 'Installer' { & $iscc /Qp @isccSign "/DAppVersion=$version" /DArch=x64 "/DSourceDir=$image" "/DOutputDir=$repo\build\installer" installer\BambuMaster.iss }
   $setup = Get-Item "$repo\build\installer\BambuMaster-$version-windows-x64.exe"
   if (-not $Unsigned) { Invoke-Checked 'Verify the signatures' { & $signtool verify /pa /tw /q $setup.FullName $own } }
   "$($setup.FullName) ($([math]::Round($setup.Length / 1MB, 1)) MB, $($Unsigned ? 'unsigned' : 'signed'))"

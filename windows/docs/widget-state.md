@@ -1,23 +1,23 @@
 # Widget state, contract v1
 
-The app writes what each desktop widget shows; the Rainmeter skins only draw it (ledger D3). Writer:
-`windows/src/BambuBar.Core/Widgets/WidgetState.cs` (`WidgetStateWriter`). Every text is already translated and
-every rule (which line, which colour) already applied, by the Mac's `WidgetState` rules. Lua does three things only:
+The app writes what each desktop widget shows; the Rainmeter skins only draw it. Writer:
+`windows/src/BambuMaster.Core/Widgets/WidgetState.cs` (`WidgetStateWriter`). Every text is already translated and
+every rule (which line, which colour) already applied, by the `WidgetState` rules. Lua does three things only:
 moves the countdown and progress between writes, ages a stale file to "offline", and animates.
 
 ## Files
 
-In `%LOCALAPPDATA%\Bambu Bar\Widgets\State\`:
+In `%LOCALAPPDATA%\BambuMaster\Widgets\State\`:
 
 | File | What |
 | --- | --- |
 | `<SERIAL>.json` | One printer. A widget set to a printer reads this. |
-| `default.json` | The tray's printer (or "set up Bambu Bar"). Widgets without a printer of their own read this. |
-| `art-<hash>.png` | Printer art, 196 × 232 (2× the Large widget's 98 × 116 slot). Names change with content (ledger §4.15). |
+| `default.json` | The tray's printer (or "set up BambuMaster"). Widgets without a printer of their own read this. |
+| `art-<hash>.png` | Printer art, 196 × 232 (2× the Large widget's 98 × 116 slot). Names change with content. |
 
 Files are replaced atomically (temp file + move, §4.16); Lua never sees half a file. Unused art is pruned on each write.
 The app writes on every change worth showing and at least every 20 s while printing; after a change a person would
-notice it also sends `!Refresh` (or `!UpdateMeasure`) to its own Rainmeter by `WM_COPYDATA` (§4.13).
+notice it also sends `!Refresh` (or `!UpdateMeasure`) to its own Rainmeter by `WM_COPYDATA`.
 
 ## Fields
 
@@ -28,7 +28,7 @@ camelCase JSON. `null` means "don't show".
 | `v` | 1 | Contract version. A skin that sees a higher one shows "Update BambuMaster". |
 | `savedAt` | unix s | When written. Online but older than 30 min → draw as `offline` (the app has stopped). |
 | `serial`, `name`, `model` | string | Printer, title, model name. |
-| `url` | string | What a left click opens: `bambubar://printer/<serial>`, or `bambubar://open` with no printer set up. |
+| `url` | string | What a left click opens: `bambumaster://printer/<serial>`, or `bambumaster://open` with no printer set up. |
 | `link` | string | `online`, `connecting`, `offline`, `unauthorized`, `unconfigured`. |
 | `live` | bool | A live status is shown. False: caption + headline + stateLine + art only. |
 | `state`, `canceled` | string, bool | `idle`, `preparing`, `printing`, `paused`, `finished`, `failed`. |
@@ -48,7 +48,7 @@ camelCase JSON. `null` means "don't show".
 | `temps[]` | `{label, value, target, color, kind, side}` | Up to four: with two nozzles and a chamber, the idle nozzle is the fourth, which only Large with several AMS units draws. `kind` picks the glyph (`nozzle`, `bed`, `chamber`, `fan`); `side` is `left` or `right` for one of two nozzles. |
 | `ams` | `{title, humidity, drying}`? | First AMS unit's header ("AMS 2 Pro A", "16%"). |
 | `spools[]` | see below | That unit's slots, in order. |
-| `units[]` | `{id, title, kind, name, humidity, drying, dryingValue, spools[]}` | Every AMS unit, in the order they were dragged into. Large heads each with `kind` ("AMS 2 Pro") and `humidity` over `name` ("Unit A") and `dryingValue` ("Off" or the time left; null when it can't dry), after a drop and `strings.humidity`, a sun and `strings.drying`. While a unit dries, `drying` is the time left ("3h 20m", else null) and its row is orange. Each slot shows its `colorName` ("Desert Tan", null when unknown) over its `type` ("PLA Matte"), and `grams` ("790g", null when the spool's weight or percentage is unknown) over `remain` ("79%"). With more than one, Large draws up to four in a grid, two a row; dropping one on another swaps them and runs `BambuBar.exe --ams-order <serial> <ids>`, which saves the order. |
+| `units[]` | `{id, title, kind, name, humidity, drying, dryingValue, spools[]}` | Every AMS unit, in the order they were dragged into. Large heads each with `kind` ("AMS 2 Pro") and `humidity` over `name` ("Unit A") and `dryingValue` ("Off" or the time left; null when it can't dry), after a drop and `strings.humidity`, a sun and `strings.drying`. While a unit dries, `drying` is the time left ("3h 20m", else null) and its row is orange. Each slot shows its `colorName` ("Desert Tan", null when unknown) over its `type` ("PLA Matte"), and `grams` ("790g", null when the spool's weight or percentage is unknown) over `remain` ("79%"). With more than one, Large draws up to four in a grid, two a row; dropping one on another swaps them and runs `BambuMaster.exe --ams-order <serial> <ids>`, which saves the order. |
 | `activeSpoolLine` | string? | "PLA Silk+ · A4". |
 | `issue` | `{text, severity}`? | Most severe issue; `serious` or `common`. |
 | `lastJob` | `{name, outcome, ago, took}`? | `ago` is at `savedAt` ("1h 05m ago"). |
@@ -61,7 +61,7 @@ left ("79%", "—" when not measured, empty for an empty slot). `colors` has mor
 entry for multicolour spools (draw a multi-stop gradient); `fraction` is 0–1 or null when not measured; `tooltip` is
 the hover text.
 
-Countdown in Lua, as the Mac's `Format.duration`: `m ≤ 0` → `lessThanMinute`; `h = m ÷ 60`; `h = 0` → `minutes`
+Countdown in Lua, as the `Format.duration`: `m ≤ 0` → `lessThanMinute`; `h = m ÷ 60`; `h = 0` → `minutes`
 with `{0}=m`; `h ≥ 24` → `daysHours` with `{0}=h÷24`, `{1}=h mod 24`; else `hoursMinutes` with `{0}=h`,
 `{1}=m mod 60` as two digits.
 
@@ -76,7 +76,7 @@ Rainmeter 5.0's ActionTimer runs these; all of them stop when `motion` is false.
 - **Art**: two Image meters crossfade (300 ms) whenever `art` changes, so the part grows smoothly with progress.
 - **Connecting**: a rotating arc at about 20 fps, only while `link` is `connecting`.
 - **Hover**: the tile lightens and its border goes to 22 % white; spools and temperature tiles show `tooltip`/values
-  as tooltips; the cursor is a hand. Left click opens `bambubar://printer/<serial>`; right click runs
-  `BambuBar.exe --widget-menu <instance>` (P2.5).
+  as tooltips; the cursor is a hand. Left click opens `bambumaster://printer/<serial>`; right click runs
+  `BambuMaster.exe --widget-menu <instance>`.
 - Between files Lua updates once a second (countdown, progress), and drops to the animation rate only while an
   animation runs.

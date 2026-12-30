@@ -4,8 +4,8 @@
 local T = {}
 
 T.ROOT = assert(os.getenv("BB_ROOT"), "run through tests/run.sh")
-T.RES = T.ROOT .. "/Skins/BambuBar/@Resources/"
-T.SKINS = T.ROOT .. "/Skins/BambuBar/"
+T.RES = T.ROOT .. "/Skins/BambuMaster/@Resources/"
+T.SKINS = T.ROOT .. "/Skins/BambuMaster/"
 T.SAMPLES = T.ROOT .. "/samples/"
 
 local failures, count, current = 0, 0, "?"

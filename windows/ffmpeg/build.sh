@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the minimal FFmpeg the Windows camera decodes with (ledger D17: LGPL, dynamically linked): FFmpeg's source
+# Builds the minimal FFmpeg the Windows camera decodes with: FFmpeg's source
 # tarball, cross-compiled with llvm-mingw for win-x64 and win-arm64, shared, with only the h264, hevc and mjpeg
 # decoders, libswscale and libavutil. Every download is pinned with its SHA-256 in version.txt beside this script,
 # and so are the configure flags. Runs on macOS (arm64 or x86_64) and Linux x86_64; needs curl, tar, xz, make and
@@ -10,13 +10,13 @@
 # <work-dir> holds the downloads (one folder each), the toolchain and the build trees; keep it outside the
 # repository, and reuse it to skip downloads that are already there and verified. <out-dir>/<rid>/ gets what the
 # app ships in its ffmpeg\ folder: the DLLs, LICENSE.txt (LGPL 2.1) and SOURCE.txt (the source offer: what was built,
-# from what, how). Point BAMBUBAR_FFMPEG at it to run the decoder tests against it. The build fails if a DLL lacks
+# from what, how). Point BAMBUMASTER_FFMPEG at it to run the decoder tests against it. The build fails if a DLL lacks
 # a function FFmpeg.cs binds, or imports a DLL Windows doesn't have.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 pins="$here/version.txt"
-binding="$here/../src/BambuBar.Core/Camera/Decoding/FFmpeg.cs"
+binding="$here/../src/BambuMaster.Core/Camera/Decoding/FFmpeg.cs"
 
 if [ $# -lt 2 ]; then
     sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -159,7 +159,7 @@ for rid in "${rids[@]}"; do
 
     cp "$source/COPYING.LGPLv2.1" "$dest/LICENSE.txt"
     {
-        echo "Bambu Bar decodes its camera with FFmpeg $version (https://ffmpeg.org), unmodified, under the GNU Lesser"
+        echo "BambuMaster decodes its camera with FFmpeg $version (https://ffmpeg.org), unmodified, under the GNU Lesser"
         echo "General Public License version 2.1 or later (LICENSE.txt). These libraries are loaded at run time; you may"
         echo "replace them with your own build of the same major versions (${dlls[*]})."
         echo
@@ -169,7 +169,7 @@ for rid in "${rids[@]}"; do
         [ "$rid" != win-x64 ] || assembler=", nasm $(pin nasm-version) (https://www.nasm.us)"
         echo "Toolchain: llvm-mingw $(pin llvm-mingw-version) (https://github.com/mstorsjo/llvm-mingw)$assembler"
         echo "Configured with: ${configure[*]}"
-        echo "then built with make && make install, keeping only the DLLs above (Bambu Bar's windows/ffmpeg/build.sh)."
+        echo "then built with make && make install, keeping only the DLLs above (BambuMaster's windows/ffmpeg/build.sh)."
     } >"$dest/SOURCE.txt"
 
     echo "$rid:" >&2
