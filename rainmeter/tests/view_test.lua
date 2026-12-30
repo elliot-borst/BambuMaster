@@ -222,6 +222,7 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		T.eq(v.out.TileLabel1.Text, "Left nozzle", "left nozzle first")
 		T.eq(v.out.TileLabel2.Text, "Right nozzle")
 		T.eq(v.out.TileLabel4.Text, "Chamber")
+		T.near(tonumber(v.out.TileLabel1.X), 16 + (348 - 18) / 8, 0.1, "label centred in its tile")
 		T.ok(tonumber(v.out.Tile1.Y) + 44 < tonumber(v.out.AmsTitle.Y), scene .. ": tiles overlap")
 		T.ok(tonumber(v.out.SpoolCol4.Y) + 11 * 1.2 + 4 < tonumber(v.out.AmsTitle3.Y), scene .. ": rows too close")
 		T.eq(v.out.AmsTitle4.Text, "AMS 2 Pro D")

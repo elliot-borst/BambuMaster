@@ -995,14 +995,22 @@ local function tempStrip(v, m, P, W, y)
 		local tip = (t.label or "") .. ": " .. (t.value or "") .. (t.target and (" → " .. t.target) or "")
 		v:shape("Tile" .. i, x, y, { Shape = fmt("Rectangle 0,0,%s,%s,10 | Fill Color %s | StrokeWidth 0",
 			n2(tileW), n2(tileH), BB.C.tile), ToolTipText = BB.esc(tip) })
-		v:text("TileLabel" .. i, "tileLabel", t.label or "", x + 7, y + 6, { w = tileW - 12, fit = 0.8 })
+		local cx = x + tileW / 2
+		v:text("TileLabel" .. i, "tileLabel", t.label or "", cx, y + 6, { w = tileW - 8, fit = 0.8, align = "Center" })
+		-- The value, with its target while it's heating, centred as one.
 		local vy = y + 21
-		local used, w = v:text("TileValue" .. i, "tileSmall", t.value or "", x + 7, vy, {})
+		local used, w = v:text("TileValue" .. i, "tileSmall", t.value or "", 0, vy, { measureOnly = true })
 		local tv, tt = BB.num(t.value), BB.num(t.target)
-		if tv and tt and abs(tv - tt) > 2 then
-			local tu = v:text("TileTarget" .. i, "tileTarget", "→" .. t.target, x + 7 + w + 3, 0, { measureOnly = true })
-			v:text("TileTarget" .. i, "tileTarget", "→" .. t.target, x + 7 + w + 3, vy + used - tu - 1,
-				{ color = BB.rgba(t.color, 1) })
+		local target = tv and tt and abs(tv - tt) > 2 and "→" .. t.target or nil
+		local tu, tw = 0, 0
+		if target then
+			tu, tw = v:text("TileTarget" .. i, "tileTarget", target, 0, 0, { measureOnly = true })
+			tw = tw + 3
+		end
+		local vx = cx - (w + tw) / 2
+		v:text("TileValue" .. i, "tileSmall", t.value or "", vx, vy, {})
+		if target then
+			v:text("TileTarget" .. i, "tileTarget", target, vx + w + 3, vy + used - tu - 1, { color = BB.rgba(t.color, 1) })
 		end
 	end
 	return y + tileH

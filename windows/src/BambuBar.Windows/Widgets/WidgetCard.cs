@@ -533,12 +533,16 @@ public sealed class WidgetCard : FrameworkElement
             var t = temps[i];
             var x = P + i * (tileW + gap);
             dc.DrawRoundedRectangle(Brush(Tile), null, new Rect(x, y, tileW, tileH), 10, 10);
-            Text(dc, t.Label, St.TileLabel, x + 7, y + 6, new() { W = tileW - 12, Fit = 0.8 });
+            var cx = x + tileW / 2;
+            Text(dc, t.Label, St.TileLabel, cx, y + 6, new() { W = tileW - 8, Fit = 0.8, Align = TextAlignment.Center });
+            // The value, with its target while it's heating, centred as one.
             var vy = y + 21;
-            var (used, w, _) = Text(dc, t.Value, St.TileSmall, x + 7, vy, new());
-            if (Num(t.Value) is not { } tv || Num(t.Target) is not { } tt || Math.Abs(tv - tt) <= 2) continue;
-            var tu = Text(null, "→" + t.Target, St.TileTarget, 0, 0, new()).Used;
-            Text(dc, "→" + t.Target, St.TileTarget, x + 7 + w + 3, vy + used - tu - 1, new() { Color = Hex(t.Color) });
+            var (used, w, _) = Text(null, t.Value, St.TileSmall, 0, 0, new());
+            var target = Num(t.Value) is { } tv && Num(t.Target) is { } tt && Math.Abs(tv - tt) > 2 ? "→" + t.Target : null;
+            var (tu, tw, _) = target is null ? default : Text(null, target, St.TileTarget, 0, 0, new());
+            var vx = cx - (w + (target is null ? 0 : tw + 3)) / 2;
+            Text(dc, t.Value, St.TileSmall, vx, vy, new());
+            if (target is not null) Text(dc, target, St.TileTarget, vx + w + 3, vy + used - tu - 1, new() { Color = Hex(t.Color) });
         }
         return y + tileH;
     }
