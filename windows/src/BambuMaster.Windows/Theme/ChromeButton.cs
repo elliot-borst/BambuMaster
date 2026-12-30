@@ -293,6 +293,11 @@ internal static class Chrome
             control.BorderThickness = new Thickness(1);
         }
         else control.BorderThickness = new Thickness(0);
+        // Faint text turns secondary while what it sits on is hovered or pressed (design guide): faint text is only
+        // 3.58:1 on the dark hover colour. Text inside looks the key up dynamically, so a local copy here wins.
+        if ((hover || pressed) && control.TryFindResource(ThemeKeys.TextSecondary) is { } secondary)
+            control.Resources[ThemeKeys.TextTertiary] = secondary;
+        else control.Resources.Remove(ThemeKeys.TextTertiary);
     }
 
     private static readonly Dictionary<double, Style> FocusVisuals = [];
