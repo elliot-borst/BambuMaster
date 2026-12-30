@@ -38,8 +38,9 @@ There is no .NET on claudecode, so push the branch and build over `ssh astralhor
   `windows/ffmpeg/build.sh` on MindForge (40 s) only when `windows/ffmpeg/` changes.
 - SSH has no desktop. Anything that opens a window (`--snapshot`, starting the app, the installer) needs a temporary scheduled task with
   `-LogonType Interactive`, unregistered afterwards.
-- `ViewportTests` fails on this PC in upstream's code too: software Direct3D runs out of memory. Real 3D works on the
-  graphics card; check it with `BambuBar.exe --snapshot <dir>` (`model3d.txt`).
+- `ViewportTests` uses the graphics card, so it is skipped over SSH, where 3D is off (WPF draws in software). Run the
+  tests from the desktop session to cover it. Never force WARP (`BAMBUBAR_3D=warp`) on this PC: Helix then recreates its
+  device forever and crashes (#4). Check real 3D with `BambuBar.exe --snapshot <dir>` (`model3d.txt`).
 - The Large widget is drawn twice, from the same numbers: `widget.lua` (the desktop) and `WidgetCard.cs` (the Widgets
   page). Change both, then `rainmeter/tests/run.sh` (LuaJIT; `pip install lupa` has one).
 - Check against the real printer: `BambuBar.exe --probe <host> <serial> keychain 12` (`keychain` = the saved code).

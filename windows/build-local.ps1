@@ -44,14 +44,14 @@ try {
   if (-not $SkipTests) {
     $env:BAMBUBAR_FFMPEG = $ffmpeg
     Invoke-Checked 'Build tests' { & $dotnet build BambuBar.slnx -v q }
-    '== Tests (not run: ViewportTests, whose software Direct3D device fails on this PC; see CLAUDE.md)'
+    '== Tests'
     $core = "$PSScriptRoot\tests\BambuBar.Core.Tests\bin\Debug\net10.0-windows10.0.19041.0\BambuBar.Core.Tests.exe"
     $integration = "$PSScriptRoot\tests\BambuBar.Integration.Tests\bin\Debug\net10.0\BambuBar.Integration.Tests.exe"
     $n = 'BambuBar.Core.Tests'
     # The camera tests wait on real timers (35 s): beside the others, not before them.
     $results = @(
       @{ Exe = $core; Args = '-namespace', "$n.Camera" }
-      @{ Exe = $core; Args = '-namespace-', "$n.Camera", '-class-', "$n.Windows.ViewportTests" }
+      @{ Exe = $core; Args = '-namespace-', "$n.Camera" }
       @{ Exe = $integration; Args = @() }
     ) | ForEach-Object -Parallel {
       $out = & $_.Exe -noColor @($_.Args) 2>&1
