@@ -277,7 +277,7 @@ public sealed class WidgetCard : FrameworkElement
             var x = P;
             foreach (var sp in swatches)
             {
-                Spool(dc, x, footTop, 21, sp, active: false);
+                Spool(dc, x, footTop, 21, sp);
                 x += 26;
             }
             footTop = NameAbove(swatches.Count > 0 ? footTop - 2 : footTop, m.StateLine, topBottom);
@@ -313,7 +313,7 @@ public sealed class WidgetCard : FrameworkElement
         else if (m.Active && m.ActiveSpool is { } spool && m.S.ActiveSpoolLine is { } line)
         {
             var ys = topBottom + Math.Max(0, (footTop - topBottom - 16) / 2);
-            Spool(dc, P, ys, 16, spool, active: true);
+            Spool(dc, P, ys, 16, spool);
             var used = Text(null, line, St.SpoolLine, P + 21, 0, new() { W = fullW - 21 }).Used;
             Text(dc, line, St.SpoolLine, P + 21, ys + (16 - used) / 2, new() { W = fullW - 21 });
         }
@@ -419,7 +419,7 @@ public sealed class WidgetCard : FrameworkElement
                 var x = colX;
                 foreach (var sp in m.S.Spools.Take(8))
                 {
-                    Spool(dc, x, bottom - 23, 23, sp, active: false);
+                    Spool(dc, x, bottom - 23, 23, sp);
                     x += 29;
                 }
             }
@@ -578,13 +578,13 @@ public sealed class WidgetCard : FrameworkElement
             var spools = unit.Spools.Take(8).ToList();
             // Four slots fill the unit with two lines each; a rack's seven get one line.
             var rowH = 4 * slotH / Math.Max(spools.Count, 4);
-            var d = Math.Min(24, rowH - 3);
+            var d = Math.Min(26, rowH - 3);
             for (var i = 0; i < spools.Count; i++)
             {
                 if (++slot > 16) return;
                 var sp = spools[i];
                 var mid = y1 + i * rowH + d / 2;
-                Spool(dc, ux, mid - d / 2, d, sp, active: m.Active && sp.Active);
+                Spool(dc, ux, mid - d / 2, d, sp);
                 // What's left: the grams over the percentage, or the percentage alone when the weight isn't known.
                 const double lineH = 11 * 1.2;
                 double pw = 0, pw2 = 0;
@@ -594,7 +594,7 @@ public sealed class WidgetCard : FrameworkElement
                     pw = Text(dc, grams ?? sp.Remain, St.UnitAmt, ux + unitW, mid - (grams is null ? lineH / 2 : lineH), new() { Align = TextAlignment.Right }).Width + 4;
                     if (grams is not null) pw2 = Text(dc, sp.Remain, St.UnitMat, ux + unitW, mid, new() { Align = TextAlignment.Right }).Width + 4;
                 }
-                // "Desert Tan" over "PLA Matte"; a spool without a known colour name has its type alone.
+                // "Desert Tan" over "PLA Matte", green on the spool in use; a spool without a known colour name has its type alone.
                 var tx = ux + d + 7;
                 double tw = unitW - d - 7 - pw, tw2 = unitW - d - 7 - pw2;
                 var kind = sp.Type ?? sp.Name;
@@ -602,7 +602,7 @@ public sealed class WidgetCard : FrameworkElement
                 var h1 = Text(null, first, St.UnitCol, 0, 0, new() { W = tw, Fit = 0.85 }).Used;
                 var two = sp.ColorName is not null && rowH >= slotH;
                 var h2 = two ? Text(null, kind, St.UnitMat, 0, 0, new() { W = tw2 }).Used : 0;
-                Text(dc, first, St.UnitCol, tx, mid - (h1 + h2) / 2, new() { W = tw, Fit = 0.85, Color = sp.Empty ? SecondaryText : null });
+                Text(dc, first, St.UnitCol, tx, mid - (h1 + h2) / 2, new() { W = tw, Fit = 0.85, Color = sp.Empty ? SecondaryText : m.Active && sp.Active ? Hex(WidgetPalette.Accent) : null });
                 if (two) Text(dc, kind, St.UnitMat, tx, mid - (h1 + h2) / 2 + h1, new() { W = tw2 });
             }
         }
@@ -663,9 +663,9 @@ public sealed class WidgetCard : FrameworkElement
             {
                 var sp = spools[i];
                 var x = P + i * colW;
-                Spool(dc, x + (colW - d) / 2, y, d, sp, active: m.Active && sp.Active);
+                Spool(dc, x + (colW - d) / 2, y, d, sp);
                 var my = y + d + 3;
-                var mu = Text(dc, sp.Name, St.SpoolMat, x + colW / 2, my, new() { Align = TextAlignment.Center, W = colW - 2 }).Used;
+                var mu = Text(dc, sp.Name, St.SpoolMat, x + colW / 2, my, new() { Align = TextAlignment.Center, W = colW - 2, Color = m.Active && sp.Active ? Hex(WidgetPalette.Accent) : null }).Used;
                 Text(dc, sp.Amount, St.SpoolAmt, x + colW / 2, my + mu + 3, new() { Align = TextAlignment.Center, W = colW - 2 });
             }
         }
@@ -858,57 +858,27 @@ public sealed class WidgetCard : FrameworkElement
         dc.DrawRoundedRectangle(Brush(Color.FromArgb(0x47, 255, 255, 255)), null, new Rect(x + 4.4, y + 3, Math.Max(0, fw - 4.8), 2.1), 1, 1);
     }
 
-    /// <summary>A spool swatch (BB.spoolOptions): track, amount-left arc (accent when active), the filament colour
-    /// (a diagonal gradient for multicolour spools), gloss, rim and hub; a dashed ring for an empty slot.</summary>
-    private static void Spool(DrawingContext dc, double x, double y, double d, WidgetState.SpoolView sp, bool active)
+    /// <summary>A spool (BB.spoolOptions): a flat disc in the filament's colour (a diagonal gradient for multicolour
+    /// spools), with a faint outline when it's too dark to show on the card; a dashed ring for an empty slot.</summary>
+    private static void Spool(DrawingContext dc, double x, double y, double d, WidgetState.SpoolView sp)
     {
-        var rw = Math.Max(2, d * 0.075);
-        var gap = Math.Max(1.5, d * 0.06);
         var c = new Point(x + d / 2, y + d / 2);
-        var r = d / 2 - rw / 2;
-        var ir = d / 2 - rw - gap;
-        dc.DrawEllipse(null, new Pen(Brush(Track), rw), c, r, r);
-        var loaded = !sp.Empty;
-        var arc = active ? Hex(WidgetPalette.Accent) : Color.FromArgb(0x8C, 255, 255, 255);
-        if (loaded && sp.Fraction is { } fraction)
-        {
-            if (fraction > 0.001)
-            {
-                var full = fraction >= 0.999;
-                Geometry g = full ? new EllipseGeometry(c, r, r) : Arc(c.X, c.Y, r, Math.Min(1, fraction), 0);
-                dc.DrawGeometry(null, RoundPen(arc, rw, !full), g);
-            }
-        }
-        else if (active)
-        {
-            dc.DrawEllipse(null, new Pen(Brush(arc), rw), c, r, r);
-        }
-        if (!loaded)
+        var r = d / 2;
+        if (sp.Empty)
         {
             var dashed = new Pen(Brush(Color.FromArgb(0x38, 255, 255, 255)), 1) { DashStyle = new DashStyle([2.5, 2.5], 0) };
-            dc.DrawEllipse(null, dashed, c, ir - 0.5, ir - 0.5);
+            dc.DrawEllipse(null, dashed, c, r - 0.5, r - 0.5);
             return;
         }
-        Brush fill;
         if (sp.Colors.Count > 1)
         {
             var stops = new GradientStopCollection(sp.Colors.Select((col, i) => new GradientStop(Hex(col), i / (double)(sp.Colors.Count - 1))));
-            fill = new LinearGradientBrush(stops, 45);
+            dc.DrawEllipse(new LinearGradientBrush(stops, 45), null, c, r, r);
+            return;
         }
-        else
-        {
-            fill = Brush(Hex(sp.Color));
-        }
-        dc.DrawEllipse(fill, null, c, ir, ir);
-        var gloss = new LinearGradientBrush(new GradientStopCollection
-        {
-            new(Color.FromArgb(0x4D, 255, 255, 255), 0), new(Color.FromArgb(0, 255, 255, 255), 0.5), new(Color.FromArgb(0x38, 0, 0, 0), 1),
-        }, 45);
-        dc.DrawEllipse(gloss, null, c, ir, ir);
-        var light = Luminance(sp.Color) > 0.85;
-        dc.DrawEllipse(null, new Pen(Brush(Color.FromArgb((byte)(light ? 0x2E : 0x0F), 255, 255, 255)), 0.75), c, ir - 0.375, ir - 0.375);
-        // The hub in a deeper shade of the filament (the app's SpoolArt.Hub; widget.lua's BB.hubColor).
-        dc.DrawEllipse(Brush(SpoolArt.Hub(Hex(sp.Color), Luminance(sp.Color))), new Pen(Brush(Color.FromArgb(0x40, 255, 255, 255)), 0.5), c, d * 0.1, d * 0.1);
+        dc.DrawEllipse(Brush(Hex(sp.Color)), null, c, r, r);
+        if (Luminance(sp.Color) < 0.15)
+            dc.DrawEllipse(null, new Pen(Brush(Color.FromArgb(0x47, 255, 255, 255)), 1), c, r - 0.5, r - 0.5);
     }
 
     /// <summary>The status dot: 6 px with a 2 px halo at 18 %.</summary>

@@ -249,6 +249,7 @@ T.test("Large: four AMS units, every spool with its percentage, clear of the foo
 		T.eq(v.out.SpoolAmt16.Text, "44%")
 		T.eq(v.out.SpoolCol1.Text, "Lake Blue")
 		T.eq(v.out.SpoolAmt1.Text, "790g")
+		if scene == "printing" then T.ok(v.out.SpoolCol10.FontColor ~= v.out.SpoolCol1.FontColor, "the spool in use is green") end
 		T.eq(v.out.SpoolPct1.Text, "11%")
 		T.ok(not shown(v, "SpoolPct16"), "unknown weight: the percentage alone")
 		for n, o in pairs(v.out) do
@@ -299,13 +300,19 @@ T.test("Large: 7-slot AMS 3P (P3C) shows all seven spools and hides unused 8-9",
 end)
 
 T.test("multicolour spools get a gradient; empty slots a dashed ring", function()
-	local o = BB.spoolOptions({ color = "#F7B32B", colors = { "#F7B32B", "#E86F9A", "#7D6BD6" }, fraction = 0.64 }, 36, true)
+	local o = BB.spoolOptions({ color = "#F7B32B", colors = { "#F7B32B", "#E86F9A", "#7D6BD6" }, fraction = 0.64 }, 36)
 	T.eq(o.SpoolColors, "45 | F7B32BFF ; 0 | E86F9AFF ; 0.5 | 7D6BD6FF ; 1")
-	local all = table.concat({ o.Shape, o.Shape2, o.Shape3 }, "\n")
-	T.ok(all:find(BB.C.accent, 1, true), "active arc in accent")
-	o = BB.spoolOptions({ empty = true, label = "A4" }, 36, false)
-	T.ok(o.Shape2:find("StrokeDashes", 1, true))
-	T.eq(o.Shape3, "")
+	o = BB.spoolOptions({ empty = true, label = "A4" }, 36)
+	T.ok(o.Shape:find("StrokeDashes", 1, true))
+	T.eq(o.Shape2, "")
+end)
+
+T.test("a spool is one flat disc in its colour; only near-black gets an outline", function()
+	local o = BB.spoolOptions({ color = "#F7B32B", colors = { "#F7B32B" }, fraction = 0.64 }, 26)
+	T.eq(o.Shape, "Ellipse 13,13,13 | Fill Color F7B32BFF | StrokeWidth 0")
+	T.eq(o.Shape2, "")
+	o = BB.spoolOptions({ color = "#000000", colors = { "#000000" } }, 26)
+	T.ok(o.Shape2:find("Stroke Color", 1, true), "black is outlined")
 end)
 
 T.test("ring arcs: small and large arc flags, full circle, caps", function()

@@ -164,17 +164,6 @@ function BB.luminance(hex)
 	return (0.299 * r + 0.587 * g + 0.114 * b) / 255
 end
 
--- The spool's hub (the app's SpoolArt.Hub): the filament colour deepened (more for light ones), or lifted for
--- near-black filament, so the core reads as part of the spool rather than a black hole. RRGGBBFF.
-function BB.hubColor(hex)
-	local r, g, b = BB.rgb(hex)
-	local l = BB.luminance(hex)
-	local target, t = 0, 0.4
-	if l < 0.16 then target, t = 255, 0.26 elseif l > 0.7 then t = 0.5 end
-	local function mix(v) return floor(v + (target - v) * t + 0.5) end
-	return fmt("%02X%02X%02XFF", mix(r), mix(g), mix(b))
-end
-
 -- Text from the state file can hold "#" or "[", which Rainmeter would read as variables when the option is
 -- parsed. Character references ([\xHH], ConfigParser.cpp "Always process escaped character references") are
 -- not parsed again.
@@ -403,57 +392,32 @@ function BB.barOptions(w, f, tint)
 	return o
 end
 
--- A spool swatch of diameter d (mockup spoolSVG): track, amount-left arc (accent when active), the filament
--- colour (a 135° multi-stop gradient for multicolour spools), a gloss, a rim and the hub (BB.hubColor). Empty slot: a dashed
--- ring. Local coordinates, so the meter's rectangle is the tooltip's hit area.
-function BB.spoolOptions(sp, d, active)
-	local rw = max(2, d * 0.075)
-	local gap = max(1.5, d * 0.06)
-	local c = d / 2
-	local r = c - rw / 2
-	local ir = c - rw - gap
-	local shapes = {}
-	local o = {}
-	shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | StrokeWidth %s | Stroke Color %s | Fill Color 00000000",
-		n2(c), n2(c), n2(r), n2(rw), BB.C.track)
-	local loaded = sp and not sp.empty
-	local arcColor = active and BB.rgba(BB.C.accent, 1) or "FFFFFF8C"
-	if loaded and sp.fraction then
-		if sp.fraction > 0.001 then
-			local caps = sp.fraction >= 0.999 and "" or " | StrokeStartCap Round | StrokeEndCap Round"
-			shapes[#shapes + 1] = fmt("%s | StrokeWidth %s | Stroke Color %s%s",
-				ring(c, c, r, min(1, sp.fraction)), n2(rw), arcColor, caps)
-		end
-	elseif active then
-		shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | StrokeWidth %s | Stroke Color %s | Fill Color 00000000",
-			n2(c), n2(c), n2(r), n2(rw), arcColor)
-	end
-	if loaded then
-		local colors = sp.colors or {}
-		if #colors > 1 then
-			local stops = {}
-			for i, col in ipairs(colors) do
-				stops[#stops + 1] = fmt("%s ; %s", BB.rgba(col, 1), n2((i - 1) / (#colors - 1)))
-			end
-			o.SpoolColors = "45 | " .. table.concat(stops, " | ")
-			shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | Fill LinearGradient SpoolColors | StrokeWidth 0", n2(c), n2(c), n2(ir))
-		else
-			shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | Fill Color %s | StrokeWidth 0", n2(c), n2(c), n2(ir),
-				BB.rgba(sp.color, 1))
-		end
-		o.SpoolGloss = "45 | FFFFFF4D ; 0 | FFFFFF00 ; 0.5 | 00000038 ; 1"
-		shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | Fill LinearGradient SpoolGloss | StrokeWidth 0", n2(c), n2(c), n2(ir))
-		shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | Fill Color 00000000 | StrokeWidth 0.75 | Stroke Color %s",
-			n2(c), n2(c), n2(ir - 0.375), BB.luminance(sp.color) > 0.85 and "FFFFFF2E" or "FFFFFF0F")
-		shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | Fill Color %s | StrokeWidth 0.5 | Stroke Color FFFFFF40",
-			n2(c), n2(c), n2(d * 0.1), BB.hubColor(sp.color))
-	else
+-- A spool of diameter d: a flat disc in the filament's colour (a 135° multi-stop gradient for multicolour spools), with
+-- a faint outline when it's too dark to show on the card. Empty slot: a dashed ring. Local coordinates, so the meter's
+-- rectangle is the tooltip's hit area.
+function BB.spoolOptions(sp, d)
+	local c = n2(d / 2)
+	local o = { W = n2(d), H = n2(d), Shape2 = NONE }
+	if not sp or sp.empty then
 		-- StrokeDashes are in stroke widths (Direct2D custom dashes); the stroke is 1, so these are px.
-		shapes[#shapes + 1] = fmt("Ellipse %s,%s,%s | Fill Color 00000000 | StrokeWidth 1 | Stroke Color FFFFFF38 | StrokeDashes 2.5,2.5",
-			n2(c), n2(c), n2(ir - 0.5))
+		o.Shape = fmt("Ellipse %s,%s,%s | Fill Color 00000000 | StrokeWidth 1 | Stroke Color FFFFFF38 | StrokeDashes 2.5,2.5",
+			c, c, n2(d / 2 - 0.5))
+		return o
 	end
-	for i = 1, 6 do o[i == 1 and "Shape" or ("Shape" .. i)] = shapes[i] or NONE end
-	o.W = n2(d); o.H = n2(d)
+	local colors = sp.colors or {}
+	if #colors > 1 then
+		local stops = {}
+		for i, col in ipairs(colors) do
+			stops[#stops + 1] = fmt("%s ; %s", BB.rgba(col, 1), n2((i - 1) / (#colors - 1)))
+		end
+		o.SpoolColors = "45 | " .. table.concat(stops, " | ")
+		o.Shape = fmt("Ellipse %s,%s,%s | Fill LinearGradient SpoolColors | StrokeWidth 0", c, c, c)
+	else
+		o.Shape = fmt("Ellipse %s,%s,%s | Fill Color %s | StrokeWidth 0", c, c, c, BB.rgba(sp.color, 1))
+		if BB.luminance(sp.color) < 0.15 then
+			o.Shape2 = fmt("Ellipse %s,%s,%s | Fill Color 00000000 | StrokeWidth 1 | Stroke Color FFFFFF47", c, c, n2(d / 2 - 0.5))
+		end
+	end
 	return o
 end
 
@@ -776,7 +740,7 @@ function BB.viewSmall(m, ctx)
 		for _, sp in ipairs(m.spools) do
 			if not sp.empty and n < 5 then
 				n = n + 1
-				local o = BB.spoolOptions(sp, 21, false)
+				local o = BB.spoolOptions(sp, 21)
 				o.ToolTipText = BB.esc(sp.tooltip or "")
 				v:shape("Swatch" .. n, x, footTop, o)
 				x = x + 26
@@ -809,7 +773,7 @@ function BB.viewSmall(m, ctx)
 		v:text("ReasonFull", "reason", m.reason, P, topBottom + 8, { w = fullW, lines = 3 })
 	elseif m.active and m.activeSpool and m.activeSpoolLine then
 		local ys = topBottom + max(0, (footTop - topBottom - 16) / 2)
-		local o = BB.spoolOptions(m.activeSpool, 16, true)
+		local o = BB.spoolOptions(m.activeSpool, 16)
 		o.ToolTipText = BB.esc(m.activeSpool.tooltip or "")
 		v:shape("ActiveSpool", P, ys, o)
 		local used = v:text("ActiveSpoolText", "spoolLine", m.activeSpoolLine, P + 21, 0, { w = fullW - 21, measureOnly = true })
@@ -909,7 +873,7 @@ local function mediumInner(v, m, top, rowH)
 			local x = colX
 			for i = 1, min(8, #m.spools) do
 				local sp = m.spools[i]
-				local o = BB.spoolOptions(sp, 23, false)
+				local o = BB.spoolOptions(sp, 23)
 				o.ToolTipText = BB.esc(sp.tooltip or "")
 				v:shape("Swatch" .. i, x, bottom - 23, o)
 				x = x + 29
@@ -1076,13 +1040,13 @@ local function unitGrid(v, m, P, W, top, limit)
 		local n = min(8, #spools)
 		-- Four slots fill the unit with two lines each; a rack's seven get one line.
 		local rowH = 4 * SLOT_H / max(n, 4)
-		local d = min(24, rowH - 3)
+		local d = min(26, rowH - 3)
 		for i = 1, n do
 			slot = slot + 1
 			if slot > 16 then return end
 			local sp = spools[i]
 			local mid = y1 + (i - 1) * rowH + d / 2
-			local o = BB.spoolOptions(sp, d, m.active and sp.active)
+			local o = BB.spoolOptions(sp, d)
 			o.ToolTipText = BB.esc(sp.tooltip or "")
 			v:shape("Spool" .. slot, ux, mid - d / 2, o)
 			-- What's left: the grams over the percentage, or the percentage alone when the weight isn't known.
@@ -1096,7 +1060,7 @@ local function unitGrid(v, m, P, W, top, limit)
 					pw2 = w + 4
 				end
 			end
-			-- "Desert Tan" over "PLA Matte"; a spool without a known colour name has its type alone.
+			-- "Desert Tan" over "PLA Matte", green on the spool in use; a spool without a known colour name has its type alone.
 			local tx = ux + d + 7
 			local tw, tw2 = unitW - d - 7 - pw, unitW - d - 7 - pw2
 			local kind = sp.type or sp.name or ""
@@ -1104,7 +1068,8 @@ local function unitGrid(v, m, P, W, top, limit)
 			local h1 = v:text("SpoolCol" .. slot, "unitCol", first, tx, 0, { w = tw, fit = 0.85, measureOnly = true })
 			local two = sp.colorName and rowH >= SLOT_H
 			local h2 = two and v:text("SpoolMat" .. slot, "unitMat", kind, tx, 0, { w = tw2, measureOnly = true }) or 0
-			v:text("SpoolCol" .. slot, "unitCol", first, tx, mid - (h1 + h2) / 2, { w = tw, fit = 0.85, color = sp.empty and BB.C.sec or nil })
+			v:text("SpoolCol" .. slot, "unitCol", first, tx, mid - (h1 + h2) / 2, { w = tw, fit = 0.85,
+				color = sp.empty and BB.C.sec or m.active and sp.active and BB.rgba(BB.C.accent, 1) or nil })
 			if two then v:text("SpoolMat" .. slot, "unitMat", kind, tx, mid - (h1 + h2) / 2 + h1, { w = tw2 }) end
 		end
 	end
@@ -1161,12 +1126,12 @@ function BB.viewLarge(m, ctx)
 				for i = 1, n do
 					local sp = m.spools[i]
 					local x = P + (i - 1) * colW
-					local o = BB.spoolOptions(sp, d, m.active and sp.active)
+					local o = BB.spoolOptions(sp, d)
 					o.ToolTipText = BB.esc(sp.tooltip or "")
 					v:shape("Spool" .. i, x + (colW - d) / 2, y, o)
 					local my = y + d + 3
 					local mu = v:text("SpoolMat" .. i, "spoolMat", sp.name or "", x + colW / 2, my,
-						{ align = "Center", w = colW - 2 })
+						{ align = "Center", w = colW - 2, color = m.active and sp.active and BB.rgba(BB.C.accent, 1) or nil })
 					v:text("SpoolAmt" .. i, "spoolAmt", sp.amount or "", x + colW / 2, my + mu + 3,
 						{ align = "Center", w = colW - 2 })
 				end
