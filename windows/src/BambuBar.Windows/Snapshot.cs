@@ -353,7 +353,7 @@ public static class Snapshot
         new("unconfigured", ["--demo", "unconfigured"]),
         new("fleet", ["--demo", "printing", "--fleet"], ShowsAll: false),
         new("fleet-all", ["--demo", "printing", "--fleet"], ShowsAll: true),
-        // What no demo state shows on its own: fans (opt-in), locked controls with their toast, the update row.
+        // What no demo state shows on its own: fans (opt-in), locked controls with their toast.
         new("extras", ["--demo", "printing"], Setup: (store, settings, view) =>
         {
             settings.Set(AppSettings.Keys.PanelFans, true);
@@ -364,7 +364,6 @@ public static class Snapshot
                 session.ShowStatus(locked);
             }
             store.Pause();
-            view.UpdateOffer = new UpdateOffer("3.0.0", () => { }, () => { });
         }),
     ];
 

@@ -13,7 +13,6 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using BambuBar.Core;
 using BambuBar.Core.App;
-using BambuBar.Core.Licensing;
 using BambuBar.Core.Model;
 using BambuBar.Core.Protocol;
 using BambuBar.Theme;
@@ -30,8 +29,8 @@ namespace BambuBar.AppWindow;
 public sealed class WindowView : Border, IDisposable
 {
     /// <summary>The strip at the top that is the window's caption (drag, double-click, Windows' own buttons): 40 until
-    /// the window measures Windows' caption buttons and matches their height (MainWindow.FitCaption), so the buttons,
-    /// the app's name and the supporter link share one line.</summary>
+    /// the window measures Windows' caption buttons and matches their height (MainWindow.FitCaption), so the buttons
+    /// and the app's name share one line.</summary>
     public const double DefaultTitleHeight = 40;
     private double _titleHeight = DefaultTitleHeight;
     private RowDefinition? _titleRow;
@@ -57,7 +56,6 @@ public sealed class WindowView : Border, IDisposable
     private ScrollViewer _scroller = null!;
     private Region _picker = null!;
     private Region _footer = null!;
-    private Region _supporter = null!;
     private AccessibleGroup _layer = null!;
     private FrameworkElement _appName = null!;
     private bool _showsAppName = true;
@@ -71,7 +69,6 @@ public sealed class WindowView : Border, IDisposable
     private bool _pending;
     private bool _live = true;
     private bool _transparent;
-    private double _captionReserve;
 
     public WindowView(PrinterStore store, AppSettings settings, WindowServices services, ThemeVariant variant, bool animate)
     {
@@ -88,8 +85,6 @@ public sealed class WindowView : Border, IDisposable
         store.PropertyChanged += OnChanged;
         store.Activity.Changed += OnActivityChanged;
         ((INotifyCollectionChanged)store.Sessions).CollectionChanged += OnSessionsChanged;
-        if (services.License is { } license) license.PropertyChanged += OnChanged;
-        if (services.Updates is { } updates) updates.PropertyChanged += OnChanged;
         Watch();
     }
 
@@ -131,13 +126,6 @@ public sealed class WindowView : Border, IDisposable
     {
         get => _showsAppName;
         set { _showsAppName = value; _appName.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
-    }
-
-    /// <summary>Room kept free at the right of the title strip for Windows' caption buttons.</summary>
-    public double CaptionReserve
-    {
-        get => _captionReserve;
-        set { _captionReserve = value; if (_supporter.Host.Parent is FrameworkElement f) f.Margin = new Thickness(0, 0, value + 12, 0); }
     }
 
     public void Show(AppPage page)
@@ -256,11 +244,10 @@ public sealed class WindowView : Border, IDisposable
         else SetResourceReference(BackgroundProperty, WindowKeys.WindowBackground);
     }
 
-    /// <summary>The app's mark and name on the left, the supporter link on the right (the Mac floats it in the title
-    /// bar too); the rest is the window's caption.</summary>
+    /// <summary>The app's mark and name on the left; the rest is the window's caption.</summary>
     private Grid TitleStrip()
     {
-        var grid = Ui.Columns("Auto", "*", "Auto");
+        var grid = Ui.Columns("Auto", "*");
         // Bambu Bar's icon, as the taskbar and Start show it; the printer glyph only without the file.
         FrameworkElement mark = W.AppIcon(32) is { } icon
             ? new DecorativeImage { Source = icon, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center }
@@ -270,10 +257,6 @@ public sealed class WindowView : Border, IDisposable
         var name = Ui.Text("BambuMaster", 12, null, ThemeKeys.TextSecondary);
         _appName = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, name }, Visibility = _showsAppName ? Visibility.Visible : Visibility.Collapsed };
         grid.Children.Add(Ui.At(_appName, 0));
-        _supporter = new Region();
-        var right = new Border { Child = _supporter.Host, Margin = new Thickness(0, 0, _captionReserve + 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        WindowChrome.SetIsHitTestVisibleInChrome(_supporter.Host, true);
-        grid.Children.Add(Ui.At(right, 2));
         return grid;
     }
 
@@ -348,8 +331,7 @@ public sealed class WindowView : Border, IDisposable
             AppPage.Notifications => ("notifications", () => new NotificationsPage(_ctx)),
             AppPage.Widgets => ("widgets", () => new WidgetsPage(_ctx)),
             AppPage.Settings => ("settings", () => new SettingsPage(_ctx)),
-            AppPage.Activity => ("activity", () => new ActivityPage(_ctx)),
-            _ => ("about", () => new AboutPage(_ctx)),
+            _ => ("activity", () => new ActivityPage(_ctx)),
         };
     }
 
@@ -360,7 +342,6 @@ public sealed class WindowView : Border, IDisposable
         {
             case PanelDestination.Settings: Show(AppPage.Settings); break;
             case PanelDestination.Printers: Show(AppPage.Printer); break;
-            case PanelDestination.License: Show(AppPage.About); break;
             case PanelDestination.AddPrinter or PanelDestination.Setup: AddPrinter(printer); break;
             default: Show(AppPage.Printer); break;
         }
@@ -406,7 +387,6 @@ public sealed class WindowView : Border, IDisposable
             AutomationProperties.SetName(_layer, Section == AppPage.Fleet && !_store.HasMultiplePrinters ? AppPage.Printer.Title() : Section.Title());
         }
         FillSidebar();
-        FillSupporter();
         _page.Refresh();
     }
 
@@ -463,21 +443,6 @@ public sealed class WindowView : Border, IDisposable
         grid.Children.Add(Ui.At(new Stack { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name, detail } }, 1));
         grid.Margin = new Thickness(18, 12, 14, 14);
         return Ui.ReadAsOne(grid, $"{name.Text}, {line}");
-    }
-
-    /// <summary>"Hero Supporter" for supporters (opens About), else "Support this project" (opens the page).</summary>
-    private void FillSupporter()
-    {
-        var access = _services.License?.HasAccess ?? false;
-        _supporter.Show(access.ToString(), () =>
-        {
-            var button = access
-                ? W.Link(Loc.T("Hero Supporter"), () => Show(AppPage.About), "", 12)
-                : W.Link(Loc.T("Support this project"), () => W.Open(PolarConfiguration.SupportUrl(PolarConfiguration.SupportPlacement.MainWindow)), "", 12);
-            if (access) Ui.Tip(button, Loc.T("Thanks for supporting Bambu Bar"));
-            else if (button.Content is StackPanel { Children: [FrameworkElement heart, ..] }) Ui.Heartbeat(heart);
-            return button;
-        });
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
@@ -565,8 +530,6 @@ public sealed class WindowView : Border, IDisposable
         _store.PropertyChanged -= OnChanged;
         _store.Activity.Changed -= OnActivityChanged;
         ((INotifyCollectionChanged)_store.Sessions).CollectionChanged -= OnSessionsChanged;
-        if (_services.License is { } license) license.PropertyChanged -= OnChanged;
-        if (_services.Updates is { } updates) updates.PropertyChanged -= OnChanged;
         foreach (var session in _watched) session.PropertyChanged -= OnChanged;
         _watched.Clear();
         _page?.Dispose();

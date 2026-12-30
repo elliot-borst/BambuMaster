@@ -51,7 +51,6 @@ public sealed class MainWindow : Window
                 CaptionHeight = WindowView.DefaultTitleHeight, GlassFrameThickness = new Thickness(-1), UseAeroCaptionButtons = true,
                 ResizeBorderThickness = SystemParameters.WindowResizeBorderThickness, CornerRadius = new CornerRadius(0),
             });
-            _view.CaptionReserve = 140;
         }
         // Windows 10 and older 11: Windows' own title bar says "Bambu Bar" already.
         else _view.ShowsAppName = false;
@@ -130,8 +129,8 @@ public sealed class MainWindow : Window
 
     /// <summary>
     /// Matches the title strip to Windows' caption buttons: as tall as they are (Windows draws them at its own height,
-    /// shorter than the strip was, so they sat high against the app's name and the supporter link, and the close
-    /// button's red looked cut short), the drag area the same, and the supporter link clear of their width.
+    /// shorter than the strip was, so they sat high against the app's name, and the close button's red
+    /// looked cut short), and the drag area the same.
     /// </summary>
     private void FitCaption()
     {
@@ -141,7 +140,6 @@ public sealed class MainWindow : Window
         var height = buttons.Bottom / dpi.DpiScaleY - _view.Margin.Top;
         if (height is < 24 or > 80) return;
         _view.TitleHeight = Math.Round(height);
-        _view.CaptionReserve = Math.Ceiling(buttons.Width / dpi.DpiScaleX) + 4;
         if (WindowChrome.GetWindowChrome(this) is { IsFrozen: false } chrome) chrome.CaptionHeight = _view.TitleHeight;
     }
 

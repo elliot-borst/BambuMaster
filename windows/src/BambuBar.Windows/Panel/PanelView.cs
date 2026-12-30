@@ -14,10 +14,7 @@ using BambuBar.Theme;
 namespace BambuBar.TrayPanel;
 
 /// <summary>Where a panel button leads; the app opens its window there (P3.5 fills in the pages).</summary>
-public enum PanelDestination { Overview, Settings, Printers, AddPrinter, Setup, License }
-
-/// <summary>A newer release to offer above the footer (the Mac's UpdateRow).</summary>
-public sealed record UpdateOffer(string Version, Action Install, Action Later);
+public enum PanelDestination { Overview, Settings, Printers, AddPrinter, Setup }
 
 /// <summary>What the sections share: the store, the settings, the theme, and the way out to the app.</summary>
 internal sealed class PanelContext
@@ -91,9 +88,7 @@ public sealed class PanelView : Border, IDisposable
     private FilamentSection _filament = null!;
     private ControlsSection _controls = null!;
     private ConnectionSection _connection = null!;
-    private UpdateSection _update = null!;
     private ToastSection _toast = null!;
-    private SupportSection _support = null!;
     private FooterSection _footer = null!;
     private bool _pending;
     private bool _live;
@@ -130,13 +125,6 @@ public sealed class PanelView : Border, IDisposable
 
     /// <summary>Snapshots show all printers (or one) without touching the setting.</summary>
     public bool? ShowsAllOverride { get; set; }
-
-    /// <summary>Placeholder for the updater's offer (P5.4); null hides the row.</summary>
-    public UpdateOffer? UpdateOffer { get; set; }
-
-    /// <summary>"Support this project" shows until a supporter license is active. True until the app wires its
-    /// LicenseStore (P5.3).</summary>
-    public bool ShowsSupport { get; set; } = true;
 
     /// <summary>Over a Windows 11 backdrop the panel draws no background of its own.</summary>
     public bool TransparentBackground
@@ -245,9 +233,7 @@ public sealed class PanelView : Border, IDisposable
         _filament = new FilamentSection(_ctx, maxHeight: 360);
         _controls = new ControlsSection(_ctx);
         _connection = new ConnectionSection(_ctx);
-        _update = new UpdateSection(_ctx);
         _toast = new ToastSection(_ctx);
-        _support = new SupportSection(_ctx);
         _footer = new FooterSection(_ctx);
 
         // Header and footer stay put; what's between scrolls when the screen is too short for it all.
@@ -260,7 +246,7 @@ public sealed class PanelView : Border, IDisposable
             Focusable = false, Padding = new Thickness(0, 0, 0, 0),
         };
         var bottom = new Stack { Spacing = Metrics.Gap, Margin = new Thickness(0, Metrics.Gap, 0, 0) };
-        foreach (var section in new PanelSection[] { _update, _toast, _support, _footer }) bottom.Children.Add(section.Root);
+        foreach (var section in new PanelSection[] { _toast, _footer }) bottom.Children.Add(section.Root);
 
         var grid = new Grid { Margin = new Thickness(Metrics.PanelPadding) };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -312,10 +298,7 @@ public sealed class PanelView : Border, IDisposable
             && (status!.Ams.Count > 0 || status.ExternalSpool is { IsLoaded: true }));
         _controls.Update(live && store.ShowPrinterActions && status!.State.IsActive());
         _connection.Update(configured && !all && !live);
-        _update.Offer = UpdateOffer;
-        _update.Update(UpdateOffer is not null);
         _toast.Update(store.Toast is not null);
-        _support.Update(ShowsSupport);
         _footer.Update(true);
         ContentChanged?.Invoke();
     }
