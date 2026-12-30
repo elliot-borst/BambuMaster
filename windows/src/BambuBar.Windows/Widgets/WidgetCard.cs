@@ -332,16 +332,18 @@ public sealed class WidgetCard : FrameworkElement
 
     // MARK: Medium and Large (mediumInner, viewLarge)
 
-    /// <summary>The header line: printer name, then the state (dot and caption), a spinner or a key (headerRow).</summary>
-    private void DrawHeaderRow(DrawingContext dc, Model m, double colX, double colW, double y)
+    /// <summary>The header line: printer name, then the state (dot and caption), a spinner or a key. Large
+    /// (<paramref name="oneLine"/>) has the job's name between them, all in one font and size. Returns its height (headerRow).</summary>
+    private double DrawHeaderRow(DrawingContext dc, Model m, double colX, double colW, double y, bool oneLine)
     {
         var right = colX + colW;
-        const double hh = HeaderHeight;
+        double hh = oneLine ? 18 : 15;
+        var (nameStyle, statusStyle) = oneLine ? (St.Top, St.Top) : (St.Name, St.Status);
         double rightW = 0;
         if (m.Live)
         {
-            var (used, w, _) = Text(null, m.S.Caption, St.Status, right, 0, new());
-            Text(dc, m.S.Caption, St.Status, right, y + (hh - used) / 2, new() { Align = TextAlignment.Right, Color = m.CaptionColor });
+            var (used, w, _) = Text(null, m.S.Caption, statusStyle, right, 0, new());
+            Text(dc, m.S.Caption, statusStyle, right, y + (hh - used) / 2, new() { Align = TextAlignment.Right, Color = m.CaptionColor });
             var dotCx = right - w - 5 - 3;
             Dot(dc, dotCx, y + hh / 2, m.StateColor);
             rightW = w + 5 + 6 + 8;
@@ -356,22 +358,30 @@ public sealed class WidgetCard : FrameworkElement
             Icon(dc, "key", right - 13, y + 1, 13, Hex(WidgetPalette.Paused));
             rightW = 21;
         }
-        var nameUsed = Text(null, m.S.Name, St.Name, colX, 0, new()).Used;
-        Text(dc, m.S.Name, St.Name, colX, y + (hh - nameUsed) / 2, new() { W = colW - rightW });
+        var (nameUsed, nameW, _) = Text(null, m.S.Name, nameStyle, colX, 0, new());
+        var width = colW - rightW;
+        // "Ready", "Finished" as the job's name would only repeat the status.
+        if (oneLine && m.S.Headline.Length > 0 && !(m.Live && m.S.Headline == m.S.Caption))
+        {
+            // A long printer name leaves the job at least 60 % of the line.
+            var nw = Math.Min(Math.Ceiling(nameW) + 1, width * 0.4);
+            var jx = nameW > 0 ? nw + 10 : 0;
+            Text(dc, m.S.Headline, nameStyle, colX + jx, y + (hh - nameUsed) / 2, new() { W = width - jx });
+            width = nw;
+        }
+        Text(dc, m.S.Name, oneLine ? St.TopName : nameStyle, colX, y + (hh - nameUsed) / 2, new() { W = width });
+        return hh;
     }
-
-    private const double HeaderHeight = 15;
 
     /// <summary>Medium's whole card (180 high).</summary>
     private void DrawMediumRow(DrawingContext dc, Model m, double top, double rowH)
     {
-        const double P = 16, colX = 128, colW = 236, right = 364, hh = HeaderHeight;
+        const double P = 16, colX = 128, colW = 236, right = 364;
         Art(dc, P, top + (rowH - 116) / 2, 98, 116);
         var bottom = top + rowH;
 
         var y = top;
-        DrawHeaderRow(dc, m, colX, colW, y);
-        y += hh + 3;
+        y += DrawHeaderRow(dc, m, colX, colW, y, oneLine: false) + 3;
         y += Text(dc, m.S.Headline, St.Headline, colX, y, new() { W = colW }).Used;
 
         if (m.Active)
@@ -413,16 +423,16 @@ public sealed class WidgetCard : FrameworkElement
         }
     }
 
-    /// <summary>Large's top: the header line, the job, then the percentage with the time left beside it and layers and
+    /// <summary>Large's top: the header line with the job, then the percentage with the time left beside it and layers and
     /// finish time at the right, over a full-width bar. Returns the bottom (largeHeader).</summary>
     private double DrawLargeHeader(DrawingContext dc, Model m)
     {
         const double P = 16, W = 348, right = P + W, lh = 11.5 * 1.25;
-        DrawHeaderRow(dc, m, P, W, P);
-        var y = P + HeaderHeight + 3;
-        y += Text(dc, m.S.Headline, St.Headline, P, y, new() { W = W }).Used;
+        var y = P + DrawHeaderRow(dc, m, P, W, P, oneLine: true);
+        if (!m.Active && (m.StateLine.Length == 0 || m.StateLine == m.S.Caption || m.StateLine == m.S.Headline)) return y;
         if (!m.Active) return y + 2 + Text(dc, m.StateLine, St.Line2, P, y + 2, new() { W = W, Lines = 2 }).Used;
 
+        y += 2;
         var (pctUsed, pctW, _) = Text(dc, $"{m.Percent}%", St.Pct, P, y, new());
         var textBottom = y + pctUsed - 4;
         double rw = 0;
@@ -504,13 +514,16 @@ public sealed class WidgetCard : FrameworkElement
     }
 
     /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and
-    /// percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly
-    /// (unitGrid).</summary>
+    /// percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly;
+    /// with plenty of it the spools grow (unitGrid).</summary>
     private void DrawUnits(DrawingContext dc, Model m, double top, double limit)
     {
-        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, unitH = 70;
+        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, baseH = 70;
         var rows = (Math.Min(4, m.S.Units.Count) + 1) / 2;
-        var pad = Math.Max(4, (limit - top - rows * unitH) / (rows + 1));
+        var free = limit - top - rows * baseH;
+        var grow = Math.Clamp((free - 24 * (rows + 1)) / rows, 0, 10);
+        var unitH = baseH + grow;
+        var pad = Math.Max(4, (free - rows * grow) / (rows + 1));
         var slot = 0;
         for (var u = 0; u < Math.Min(4, m.S.Units.Count); u++)
         {
@@ -527,7 +540,7 @@ public sealed class WidgetCard : FrameworkElement
             var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 5;
             var spools = unit.Spools.Take(8).ToList();
             var colW = unitW / Math.Max(spools.Count, 4);
-            var d = Math.Min(24, colW - 3);
+            var d = Math.Min(24 + grow, colW - 3);
             for (var i = 0; i < spools.Count; i++)
             {
                 if (++slot > 16) return;
@@ -614,6 +627,7 @@ public sealed class WidgetCard : FrameworkElement
         public static readonly TextStyle DialPct = new(true, 18, 700, Lh: 1.1, PercentPx: 9.5);
         public static readonly TextStyle Name = new(false, 12, 600, Secondary: true);
         public static readonly TextStyle Status = new(false, 11.5, 600);
+        public static readonly TextStyle Top = new(false, 14, 600), TopName = new(false, 14, 600, Secondary: true);
         public static readonly TextStyle Headline = new(false, 16, 600);
         public static readonly TextStyle Pct = new(true, 32, 600, Lh: 1.08, PercentPx: 16);
         public static readonly TextStyle Layers = new(true, 11.5, 600, Secondary: true);

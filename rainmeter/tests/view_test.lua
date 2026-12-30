@@ -287,4 +287,19 @@ T.test("user text cannot inject Rainmeter variables", function()
 	T.eq(v.out.Headline.Text, "Bracket [\\x23]2 [\\x5B]MeasureScript]")
 end)
 
+T.test("Large: printer, job and status on one line in one size; the status is said once", function()
+	local v = render("finished", "Large", 0, function(s) s.name, s.headline, s.stateLine = "H2C", "Marker Mat", s.caption end)
+	for _, n in ipairs({ "Name", "Headline", "Status" }) do
+		T.ok(shown(v, n), n)
+		T.eq(v.out[n].FontSize, v.out.Name.FontSize)
+		T.eq(v.out[n].FontFace, v.out.Name.FontFace)
+		T.eq(v.out[n].Y, v.out.Name.Y)
+	end
+	T.ok(tonumber(v.out.Headline.X) >= tonumber(v.out.Name.X) + tonumber(v.out.Name.W), "job after the name")
+	T.ok(not shown(v, "Line2"), "no second Finished")
+	v = render("idle", "Large", 0, function(s) s.headline = s.caption end)
+	T.ok(not shown(v, "Headline"), "idle: no second Ready")
+	T.ok(shown(v, "Line2"), "idle: the last job stays")
+end)
+
 T.done()
