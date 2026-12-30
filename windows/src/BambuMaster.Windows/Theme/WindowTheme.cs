@@ -31,7 +31,7 @@ public static class WindowKeys
 }
 
 /// <summary>The window's dictionary: the panel's (<see cref="ThemeResources.Create"/>) with the window's own surfaces over it
-/// (DESIGN.md lists the colours) plus <see cref="WindowKeys"/>. High contrast keeps the system's colours.</summary>
+/// (the shared design guide lists the colours) plus <see cref="WindowKeys"/>. High contrast keeps the system's colours.</summary>
 public static class WindowTheme
 {
     /// <summary>For the inside of a card: anything drawn as a card there sits in it, a shade darker.</summary>
