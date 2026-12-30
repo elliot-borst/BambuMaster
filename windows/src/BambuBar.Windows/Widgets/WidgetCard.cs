@@ -110,7 +110,7 @@ public sealed class WidgetCard : FrameworkElement
         public readonly string State;
         public readonly double Progress;
         public readonly int Percent;
-        public readonly string? Countdown, LeftWord, Finish;
+        public readonly string? Countdown, LeftWord, Finish, Eta;
         public readonly string StateLine, DetailFirst;
         public readonly WidgetState.SpoolView? ActiveSpool;
         public readonly double Heat;
@@ -133,7 +133,7 @@ public sealed class WidgetCard : FrameworkElement
             LeftWord = s.Strings.LeftWord.Length > 0 ? s.Strings.LeftWord : null;
             var dot = s.Detail.IndexOf(" · ", StringComparison.Ordinal);
             DetailFirst = dot >= 0 ? s.Detail[..dot] : s.Detail;
-            if (Live && State == "printing" && s.Finish is { } finish) Finish = Fill(s.Strings.Done, finish);
+            if (Live && State == "printing" && s.Finish is { } finish) (Finish, Eta) = (Fill(s.Strings.Done, finish), Fill(s.Strings.Eta, finish));
             else if (Live && State == "printing" && DetailFirst.Length > 0 && DetailFirst != s.Layers) Finish = DetailFirst;
             ActiveSpool = s.Units.SelectMany(u => u.Spools).Concat(s.Spools).FirstOrDefault(sp => sp.Active);
             if (Live && State == "preparing" && s.Temps.Count > 0 && Num(s.Temps[0].Value) is { } v && Num(s.Temps[0].Target) is { } target && target > 0)
@@ -365,8 +365,11 @@ public sealed class WidgetCard : FrameworkElement
         {
             // A long printer name leaves the job at least 60 % of the line.
             var nw = Math.Min(Math.Ceiling(nameW) + 1, width * 0.4);
-            var jx = nameW > 0 ? nw + 10 : 0;
-            Text(dc, m.S.Headline, nameStyle, colX + jx, y + (hh - nameUsed) / 2, new() { W = width - jx });
+            // Centred on the card, or as near to that as the printer's name and the status leave room for.
+            double from = colX + (nameW > 0 ? nw + 10 : 0), to = colX + width;
+            var jobW = Math.Min(Math.Ceiling(Text(null, m.S.Headline, nameStyle, 0, 0, new()).Width) + 1, to - from);
+            var cx = Math.Min(to - jobW / 2, Math.Max(from + jobW / 2, colX + colW / 2));
+            Text(dc, m.S.Headline, nameStyle, cx, y + (hh - nameUsed) / 2, new() { W = jobW, Align = TextAlignment.Center });
             width = nw;
         }
         Text(dc, m.S.Name, oneLine ? St.TopName : nameStyle, colX, y + (hh - nameUsed) / 2, new() { W = width });
@@ -423,27 +426,52 @@ public sealed class WidgetCard : FrameworkElement
         }
     }
 
-    /// <summary>Large's top: the header line with the job, then the percentage with the time left beside it and layers and
-    /// finish time at the right, over a full-width bar. Returns the bottom (largeHeader).</summary>
+    /// <summary>Large's top: the header line with the job, then the stats over a full-width bar. Returns the bottom
+    /// (largeHeader).</summary>
     private double DrawLargeHeader(DrawingContext dc, Model m)
     {
-        const double P = 16, W = 348, right = P + W, lh = 11.5 * 1.25;
+        const double P = 16, W = 348;
         var y = P + DrawHeaderRow(dc, m, P, W, P, oneLine: true);
         if (!m.Active && (m.StateLine.Length == 0 || m.StateLine == m.S.Caption || m.StateLine == m.S.Headline)) return y;
         if (!m.Active) return y + 2 + Text(dc, m.StateLine, St.Line2, P, y + 2, new() { W = W, Lines = 2 }).Used;
 
-        y += 2;
-        var (pctUsed, pctW, _) = Text(dc, $"{m.Percent}%", St.Pct, P, y, new());
-        var textBottom = y + pctUsed - 4;
-        double rw = 0;
-        if (m.Finish is { } finish) rw = Text(dc, finish, St.SlineRight, right, textBottom - lh, new() { Align = TextAlignment.Right }).Width;
-        if (m.S.Layers is { } layers)
-            rw = Math.Max(rw, Text(dc, layers, St.Layers, right, textBottom - (m.Finish is null ? lh : 2 * lh), new() { Align = TextAlignment.Right }).Width);
-        var sx = P + pctW + 10;
-        Text(dc, m.StateLine, St.Sline, sx, textBottom - lh, new() { W = right - rw - 8 - sx });
-        y += pctUsed + 4;
+        y += 8;
+        y += DrawStatsLine(dc, m, y) + 7;
         Bar(dc, P - 2, y - 2, W, m.Progress, m.Tint);
         return y + 6;
+    }
+
+    /// <summary>"57% – Layer 161/284 – 1h 03m left – ETA 3:28 PM": all one size, spread over the width with a dash in
+    /// each gap. Smaller when it doesn't fit, and then the state is cut. Returns the height (statsLine).</summary>
+    private double DrawStatsLine(DrawingContext dc, Model m, double y)
+    {
+        const double P = 16, W = 348, minGap = 16;
+        List<(string Text, bool IsState)> items = [($"{m.Percent}%", false)];
+        if (m.S.Layers is { } layers) items.Add((Fill(m.S.Strings.Layer, layers), false));
+        if (m.StateLine.Length > 0) items.Add((m.StateLine, true));
+        if (m.Eta is { } eta) items.Add((eta, false));
+        var gaps = items.Count - 1;
+        var style = St.Stat;
+        double[] Widths() => [.. items.Select(i => Math.Ceiling(Text(null, i.Text, style, 0, 0, new()).Width) + 1)];
+        var widths = Widths();
+        if (widths.Sum() + gaps * minGap > W)
+        {
+            style = St.StatSmall;
+            widths = Widths();
+        }
+        var over = widths.Sum() + gaps * minGap - W;
+        var state = items.FindIndex(i => i.IsState);
+        if (over > 0 && state >= 0) widths[state] = Math.Max(20, widths[state] - over);
+        var gap = gaps > 0 ? (W - widths.Sum()) / gaps : 0;
+        double x = P, used = 0;
+        for (var i = 0; i < items.Count; i++)
+        {
+            used = Text(dc, items[i].Text, style, x, y, new() { W = widths[i] }).Used;
+            x += widths[i];
+            if (i < gaps) Text(dc, "–", St.Stat, x + gap / 2, y, new() { Align = TextAlignment.Center, Color = SecondaryText });
+            x += gap;
+        }
+        return used;
     }
 
     private const double LargeHeight = 470;
@@ -645,6 +673,7 @@ public sealed class WidgetCard : FrameworkElement
         public static readonly TextStyle Headline = new(false, 16, 600);
         public static readonly TextStyle Pct = new(true, 32, 600, Lh: 1.08, PercentPx: 16);
         public static readonly TextStyle Layers = new(true, 11.5, 600, Secondary: true);
+        public static readonly TextStyle Stat = new(true, 13, 600), StatSmall = new(true, 13 * 0.88, 600);
         public static readonly TextStyle Sline = new(true, 11.5, 600);
         public static readonly TextStyle SlineRight = new(true, 11.5, 600, Secondary: true);
         public static readonly TextStyle Line2 = new(false, 12, 400, Secondary: true);

@@ -305,4 +305,23 @@ T.test("Large: printer, job and status on one line in one size; the status is sa
 	T.ok(shown(v, "Line2"), "idle: the last job stays")
 end)
 
+T.test("Large: the stats are one line in one size, inside the card; the job is centred", function()
+	local v = render("printing", "Large", 0, function(s) s.name, s.headline, s.layers, s.finish = "H2C", "Mat", "161/284", "3:28 PM" end)
+	T.ok(v.out.Pct.Text:find("%%$"))
+	T.eq(v.out.Layers.Text, "Layer 161/284")
+	T.eq(v.out.Finish.Text, "ETA 3:28 PM")
+	T.eq(v.out.Headline.X, "190")
+	T.ok(shown(v, "Dash3"))
+	local right = 0
+	for _, n in ipairs({ "Pct", "Layers", "StateLine", "Finish" }) do
+		T.eq(v.out[n].FontSize, v.out.Pct.FontSize, n)
+		T.eq(v.out[n].Y, v.out.Pct.Y, n)
+		T.ok(tonumber(v.out[n].X) > right, n .. " overlaps")
+		right = tonumber(v.out[n].X) + tonumber(v.out[n].W)
+	end
+	T.ok(right <= 364.5, "ends inside the card")
+	v = render("printing", "Large", 0, function(s) s.name, s.headline = "H2C", ("Very long job name "):rep(6) end)
+	T.ok(tonumber(v.out.Headline.X) - tonumber(v.out.Headline.W) / 2 >= tonumber(v.out.Name.X) + tonumber(v.out.Name.W), "clear of the name")
+end)
+
 T.done()
