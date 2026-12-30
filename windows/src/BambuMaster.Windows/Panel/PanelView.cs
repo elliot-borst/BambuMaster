@@ -133,7 +133,7 @@ public sealed class PanelView : Border, IDisposable
 
     private static LinearGradientBrush MakeCardBrush()
     {
-        var brush = new LinearGradientBrush(Color.FromRgb(0x29, 0x2B, 0x2E), Color.FromRgb(0x14, 0x17, 0x19), 90);
+        var brush = new LinearGradientBrush(Color.FromRgb(0x14, 0x17, 0x19), Color.FromRgb(0x29, 0x2B, 0x2E), 90);
         brush.Freeze();
         return brush;
     }

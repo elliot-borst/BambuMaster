@@ -114,7 +114,7 @@ public sealed class WidgetCard : FrameworkElement
         var card = CardSize(Size);
         var outline = new RectangleGeometry(new Rect(card), 14, 14);
         // The card (always dark): the skins' gradient, a white hairline, both lighter on hover.
-        var fill = new LinearGradientBrush(_hover ? Rgb(0x31, 0x33, 0x37) : Rgb(0x29, 0x2B, 0x2E), _hover ? Rgb(0x19, 0x1B, 0x1E) : Rgb(0x14, 0x17, 0x19), 90);
+        var fill = new LinearGradientBrush(_hover ? Rgb(0x19, 0x1B, 0x1E) : Rgb(0x14, 0x17, 0x19), _hover ? Rgb(0x31, 0x33, 0x37) : Rgb(0x29, 0x2B, 0x2E), 90);
         fill.Opacity = BackgroundOpacity;
         dc.DrawGeometry(fill, null, outline);
         var border = Color.FromArgb((byte)Math.Round((_hover ? 56 : 20) * BackgroundOpacity), 255, 255, 255);
