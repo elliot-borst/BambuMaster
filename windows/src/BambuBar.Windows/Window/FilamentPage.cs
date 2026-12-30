@@ -42,7 +42,7 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
 
     private static string SpoolKey(Spool s) => $"{s.Id}:{s.Color}:{string.Join('-', s.Colors)}:{s.Remain}:{s.Material}:{s.Name}:{s.IsLoaded}:{s.Weight}:{s.Brand}";
 
-    /// <summary>"4 spools loaded · ≈ 2.4 kg of filament on hand", or what it's printing with.</summary>
+    /// <summary>"4 spools loaded · 2400g of filament on hand", or what it's printing with.</summary>
     private static string Subtitle(PrinterStatus? s)
     {
         if (s is null) return Loc.T("Spools in your AMS and on the external holder");
@@ -113,7 +113,7 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
     private FrameworkElement SpoolCard(Spool spool, bool active)
     {
         var swatch = new Grid { Width = 58, Height = 58, HorizontalAlignment = HorizontalAlignment.Left };
-        var hubText = spool.IsLoaded && spool.Weight is { } weight ? Format.Grams(weight, approximate: false) : null;
+        var hubText = spool.IsLoaded && spool.Weight is { } weight ? Format.Grams(weight) : null;
         swatch.Children.Add(new SpoolSwatch(spool, active, 58, hubText));
         var label = new Border
         {

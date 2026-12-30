@@ -158,10 +158,10 @@ public sealed class Spool
         ? (int)Math.Round(weight * (double)remain / 100, MidpointRounding.AwayFromZero)
         : null;
 
-    /// <summary>"≈ 810 g" when the weight is known, else the percentage.</summary>
+    /// <summary>"810g" when the weight is known, else the percentage.</summary>
     [JsonIgnore] public string AmountText => GramsLeft is { } g ? Format.Grams(g) : RemainText;
 
-    /// <summary>"81% · ≈ 810 g", for tooltips.</summary>
+    /// <summary>"81% · 810g", for tooltips.</summary>
     [JsonIgnore]
     public string RemainDetail
     {
