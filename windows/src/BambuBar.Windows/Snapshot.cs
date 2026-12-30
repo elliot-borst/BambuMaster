@@ -284,6 +284,12 @@ public static class Snapshot
         {
             rows.Add(("Four AMS", first.State with
             {
+                Temps =
+                [
+                    new("Right nozzle", "220°", "220°", WidgetPalette.Nozzle, "nozzle") { Side = "right" }, first.State.Temps[1],
+                    new("Chamber", "31°", null, WidgetPalette.Chamber, "chamber"),
+                    new("Left nozzle", "164°", "220°", WidgetPalette.Nozzle, "nozzle") { Side = "left" },
+                ],
                 Units = [.. "ABCD".Select((letter, u) => one with
                 {
                     Title = $"AMS 2 Pro {letter}",

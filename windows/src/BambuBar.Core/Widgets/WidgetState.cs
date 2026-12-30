@@ -74,7 +74,11 @@ public sealed record WidgetState
     public bool Motion { get; init; } = true;
     public StringsView Strings { get; init; } = new();
 
-    public sealed record Temp(string Label, string Value, string? Target, string Color, string Kind);
+    public sealed record Temp(string Label, string Value, string? Target, string Color, string Kind)
+    {
+        /// <summary>"left" or "right" for a nozzle of a two-nozzle printer.</summary>
+        public string? Side { get; init; }
+    }
     public sealed record AmsHeader(string Title, string? Humidity);
     public sealed record SpoolView(string Label, string Color, IReadOnlyList<string> Colors, string Name, string Amount,
         double? Fraction, bool Active, bool Empty, string Tooltip)
@@ -82,7 +86,11 @@ public sealed record WidgetState
         /// <summary>What's left in percent ("79%"), "—" when not measured, nothing for an empty slot.</summary>
         public string Remain { get; init; } = "";
     }
-    public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools);
+    public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools)
+    {
+        /// <summary>The printer's id for the unit, which a drag on the widget sends back (<c>--ams-order</c>).</summary>
+        public int? Id { get; init; }
+    }
     public sealed record IssueView(string Text, string Severity);
     public sealed record OfflineView(string Caption, string Headline, string StateLine, string Detail, string Info);
     public sealed record LastJobView(string Name, string Outcome, string Ago, string? Took);
@@ -258,18 +266,22 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
         {
             static string Deg(double v) => Format.Temperature(v);
             static string? Target(double t) => t > 0 ? Deg(t) : null;
-            temps.Add(new(status.ActiveNozzleTitle, Deg(status.ActiveNozzle.Current), Target(status.ActiveNozzle.Target), WidgetPalette.Nozzle, "nozzle"));
+            var leftActive = status.LeftNozzleInUse == true;
+            string? Side(bool isLeft) => status.SecondNozzle is null ? null : isLeft ? "left" : "right";
+            temps.Add(new(status.ActiveNozzleTitle, Deg(status.ActiveNozzle.Current), Target(status.ActiveNozzle.Target), WidgetPalette.Nozzle, "nozzle") { Side = Side(leftActive) });
             temps.Add(new(Loc.T("Bed"), Deg(status.Bed.Current), Target(status.Bed.Target), WidgetPalette.Bed, "bed"));
             if (status.Chamber is { } chamber)
                 temps.Add(new(Loc.T("Chamber"), Deg(chamber), status.ChamberTarget is { } ct ? Target(ct) : null, WidgetPalette.Chamber, "chamber"));
-            else if (status.IdleNozzle is { } other)
-                temps.Add(new(status.IdleNozzleTitle, Deg(other.Current), Target(other.Target), WidgetPalette.Nozzle, "nozzle"));
-            else if (status.PartFan is { } fan)
+            // Fourth when there's a chamber: Small and Medium draw three, Large with several AMS units all of them.
+            if (status.IdleNozzle is { } other)
+                temps.Add(new(status.IdleNozzleTitle, Deg(other.Current), Target(other.Target), WidgetPalette.Nozzle, "nozzle") { Side = Side(!leftActive) });
+            else if (status.Chamber is null && status.PartFan is { } fan)
                 temps.Add(new(Loc.T("Part fan"), $"{fan}%", null, WidgetPalette.Chamber, "fan"));
         }
 
-        var unit = status?.Ams.FirstOrDefault();
-        var units = (status?.Ams ?? []).Select(u => new WidgetState.UnitView(u.Title, u.Humidity is { } h ? $"{h}%" : null,
+        var ams = PrinterConfig.Ordered(status?.Ams ?? [], snapshot.AmsOrder);
+        var unit = ams.FirstOrDefault();
+        var units = ams.Select(u => new WidgetState.UnitView(u.Title, u.Humidity is { } h ? $"{h}%" : null,
             u.Spools.Select(sp => new WidgetState.SpoolView(
             sp.Label, Hex(sp.Color), sp.Colors.Select(Hex).ToList(),
             sp.IsLoaded ? sp.Material : Loc.T("Empty", "Filament slot"),
@@ -279,7 +291,7 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             sp.IsLoaded ? $"{sp.Brand ?? ""} {sp.DisplayName} {sp.ColorName ?? ""} · {sp.RemainDetail}".Trim() : sp.RemainText)
             {
                 Remain = sp.IsLoaded ? sp.RemainText : "",
-            }).ToList())).ToList();
+            }).ToList()) { Id = u.Id }).ToList();
 
         var active = status?.ActiveSpool;
         var issue = status?.MostSevereIssue;

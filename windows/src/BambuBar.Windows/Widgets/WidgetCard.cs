@@ -94,7 +94,7 @@ public sealed class WidgetCard : FrameworkElement
         switch (Size)
         {
             case WidgetHost.Size.Small: DrawSmall(dc, m); break;
-            case WidgetHost.Size.Medium: DrawMediumRow(dc, m, 16, 148, inLarge: false); break;
+            case WidgetHost.Size.Medium: DrawMediumRow(dc, m, 16, 148); break;
             default: DrawLarge(dc, m); break;
         }
         dc.Pop();
@@ -332,15 +332,11 @@ public sealed class WidgetCard : FrameworkElement
 
     // MARK: Medium and Large (mediumInner, viewLarge)
 
-    /// <summary>The top row: Medium's whole card (180 high), Large's first 125 px. Returns the row's bottom.</summary>
-    private double DrawMediumRow(DrawingContext dc, Model m, double top, double rowH, bool inLarge)
+    /// <summary>The header line: printer name, then the state (dot and caption), a spinner or a key (headerRow).</summary>
+    private void DrawHeaderRow(DrawingContext dc, Model m, double colX, double colW, double y)
     {
-        const double P = 16, colX = 128, colW = 236, right = 364;
-        Art(dc, P, top + (rowH - 116) / 2, 98, 116);
-        var bottom = top + rowH;
-
-        var y = top;
-        const double hh = 15;
+        var right = colX + colW;
+        const double hh = HeaderHeight;
         double rightW = 0;
         if (m.Live)
         {
@@ -362,6 +358,19 @@ public sealed class WidgetCard : FrameworkElement
         }
         var nameUsed = Text(null, m.S.Name, St.Name, colX, 0, new()).Used;
         Text(dc, m.S.Name, St.Name, colX, y + (hh - nameUsed) / 2, new() { W = colW - rightW });
+    }
+
+    private const double HeaderHeight = 15;
+
+    /// <summary>Medium's whole card (180 high).</summary>
+    private void DrawMediumRow(DrawingContext dc, Model m, double top, double rowH)
+    {
+        const double P = 16, colX = 128, colW = 236, right = 364, hh = HeaderHeight;
+        Art(dc, P, top + (rowH - 116) / 2, 98, 116);
+        var bottom = top + rowH;
+
+        var y = top;
+        DrawHeaderRow(dc, m, colX, colW, y);
         y += hh + 3;
         y += Text(dc, m.S.Headline, St.Headline, colX, y, new() { W = colW }).Used;
 
@@ -379,24 +388,20 @@ public sealed class WidgetCard : FrameworkElement
             double rw = 0;
             if (m.Finish is { } finish) rw = Text(dc, finish, St.SlineRight, right, y, new() { Align = TextAlignment.Right }).Width + 8;
             Text(dc, m.StateLine, St.Sline, colX, y, new() { W = colW - rw });
-            if (!inLarge)
+            var tx = colX;
+            foreach (var t in m.S.Temps.Take(3))
             {
-                var tx = colX;
-                foreach (var t in m.S.Temps.Take(3))
-                {
-                    var ty = bottom - 11.5 * 1.25;
-                    Icon(dc, t.Kind, tx, ty + 2.2, 10, t.Target is null ? SecondaryIcon : Hex(t.Color), t.Target is null ? SecondaryAlpha : 1);
-                    var w = Text(dc, t.Value, St.TempInline, tx + 13, ty, new()).Width;
-                    tx += 13 + w + 12;
-                }
+                var ty = bottom - 11.5 * 1.25;
+                Icon(dc, t.Kind, tx, ty + 2.2, 10, t.Target is null ? SecondaryIcon : Hex(t.Color), t.Target is null ? SecondaryAlpha : 1);
+                var w = Text(dc, t.Value, St.TempInline, tx + 13, ty, new()).Width;
+                tx += 13 + w + 12;
             }
         }
         else
         {
             y += 2;
             Text(dc, m.StateLine, St.Line2, colX, y, new() { W = colW, Lines = 2 });
-            // Large has every spool further down.
-            if (m.Live && !inLarge)
+            if (m.Live)
             {
                 var x = colX;
                 foreach (var sp in m.S.Spools.Take(8))
@@ -406,13 +411,35 @@ public sealed class WidgetCard : FrameworkElement
                 }
             }
         }
-        return bottom;
+    }
+
+    /// <summary>Large's top: the header line, the job, then the percentage with the time left beside it and layers and
+    /// finish time at the right, over a full-width bar. Returns the bottom (largeHeader).</summary>
+    private double DrawLargeHeader(DrawingContext dc, Model m)
+    {
+        const double P = 16, W = 348, right = P + W, lh = 11.5 * 1.25;
+        DrawHeaderRow(dc, m, P, W, P);
+        var y = P + HeaderHeight + 3;
+        y += Text(dc, m.S.Headline, St.Headline, P, y, new() { W = W }).Used;
+        if (!m.Active) return y + 2 + Text(dc, m.StateLine, St.Line2, P, y + 2, new() { W = W, Lines = 2 }).Used;
+
+        var (pctUsed, pctW, _) = Text(dc, $"{m.Percent}%", St.Pct, P, y, new());
+        var textBottom = y + pctUsed - 4;
+        double rw = 0;
+        if (m.Finish is { } finish) rw = Text(dc, finish, St.SlineRight, right, textBottom - lh, new() { Align = TextAlignment.Right }).Width;
+        if (m.S.Layers is { } layers)
+            rw = Math.Max(rw, Text(dc, layers, St.Layers, right, textBottom - (m.Finish is null ? lh : 2 * lh), new() { Align = TextAlignment.Right }).Width);
+        var sx = P + pctW + 10;
+        Text(dc, m.StateLine, St.Sline, sx, textBottom - lh, new() { W = right - rw - 8 - sx });
+        y += pctUsed + 4;
+        Bar(dc, P - 2, y - 2, W, m.Progress, m.Tint);
+        return y + 6;
     }
 
     private void DrawLarge(DrawingContext dc, Model m)
     {
         const double P = 16, W = 348, bottom = 380 - P;
-        var rowBottom = DrawMediumRow(dc, m, P, 125, inLarge: true);
+        var rowBottom = DrawLargeHeader(dc, m);
         if (!m.Live)
         {
             // An info box that says what to do.
@@ -429,67 +456,67 @@ public sealed class WidgetCard : FrameworkElement
             return;
         }
 
-        if (m.S.Units.Count > 1) DrawUnits(dc, m, DrawSlimTemps(dc, m, rowBottom + 10) + 10);
-        else DrawTempsAndUnit(dc, m, rowBottom + 14);
-
         // The most severe issue, else the last job.
+        double footTop = 380;
         if (m.S.Issue is { } issue)
         {
             const double tw = W - 13 - 6;
             var used = Text(null, issue.Text, St.Foot, P + 19, 0, new() { W = tw, Lines = 2 }).Used;
-            var fy = bottom - used;
+            var fy = footTop = bottom - used;
             Text(dc, issue.Text, St.Foot, P + 19, fy, new() { W = tw, Lines = 2 });
             Icon(dc, "warn", P, fy + 1, 13, Hex(WidgetPalette.Paused));
         }
         else if (m.S.LastJob is { } job)
         {
             const double fy = bottom - 11.5 * 1.25;
+            footTop = fy;
             var rw = Text(dc, job.Ago, St.FootRight, P + W, fy, new() { Align = TextAlignment.Right }).Width + 8;
             Text(dc, job.Name, St.Foot, P + 19, fy, new() { W = W - 19 - rw });
             var ok = job.Outcome == "finished";
             Icon(dc, ok ? "okCircle" : "xCircle", P, fy + 0.5, 13, Hex(ok ? WidgetPalette.Finished : WidgetPalette.Failed));
         }
+
+        if (m.S.Units.Count > 1) DrawUnits(dc, m, DrawTempStrip(dc, m, rowBottom + 14), footTop);
+        else DrawTempsAndUnit(dc, m, rowBottom + 14);
     }
 
-    /// <summary>Temperatures as one slim row (Large with several AMS units): the glyph and what it is, the value at the
-    /// right; while heating "164° → 220°" takes the label's place. Returns the row's bottom (slimTemps).</summary>
-    private double DrawSlimTemps(DrawingContext dc, Model m, double y)
+    /// <summary>Temperatures in one row (Large with several AMS units): both nozzles, left one first, then the bed and
+    /// chamber. Returns the row's bottom (tempStrip).</summary>
+    private double DrawTempStrip(DrawingContext dc, Model m, double y)
     {
-        const double P = 16, tileH = 26;
-        // "Left nozzle" fits beside three digits.
-        double[] widths = [122, 101, 109];
-        var x = P;
-        var temps = m.S.Temps.Take(3).ToList();
+        const double P = 16, W = 348, gap = 6, tileH = 44;
+        var temps = m.S.Temps.OrderBy(t => t.Side switch { "left" => 0, "right" => 1, _ => 2 }).Take(4).ToList();
+        if (temps.Count == 0) return y;
+        var tileW = (W - gap * (temps.Count - 1)) / temps.Count;
         for (var i = 0; i < temps.Count; i++)
         {
             var t = temps[i];
-            var tileW = widths[i];
-            if (i > 0) x += widths[i - 1] + 8;
-            dc.DrawRoundedRectangle(Brush(Tile), null, new Rect(x, y, tileW, tileH), 9, 9);
-            Icon(dc, t.Kind, x + 8, y + 8, 10, t.Target is null ? SecondaryIcon : Hex(t.Color), t.Target is null ? SecondaryAlpha : 1);
-            var heating = Num(t.Value) is { } tv && Num(t.Target) is { } tt && Math.Abs(tv - tt) > 2;
-            var text = heating ? $"{t.Value} → {t.Target}" : t.Value;
-            var (used, w, _) = Text(null, text, St.TileSmall, 0, 0, new());
-            Text(dc, text, St.TileSmall, x + tileW - 8, y + (tileH - used) / 2, new() { Align = TextAlignment.Right });
-            if (heating) continue;
-            var lw = tileW - 8 - 12 - w - 4 - 8;
-            var lu = Text(null, t.Label, St.TileLabel, 0, 0, new() { W = lw }).Used;
-            Text(dc, t.Label, St.TileLabel, x + 20, y + (tileH - lu) / 2, new() { W = lw });
+            var x = P + i * (tileW + gap);
+            dc.DrawRoundedRectangle(Brush(Tile), null, new Rect(x, y, tileW, tileH), 10, 10);
+            Text(dc, t.Label, St.TileLabel, x + 7, y + 6, new() { W = tileW - 12, Fit = 0.8 });
+            var vy = y + 21;
+            var (used, w, _) = Text(dc, t.Value, St.TileSmall, x + 7, vy, new());
+            if (Num(t.Value) is not { } tv || Num(t.Target) is not { } tt || Math.Abs(tv - tt) <= 2) continue;
+            var tu = Text(null, "→" + t.Target, St.TileTarget, 0, 0, new()).Used;
+            Text(dc, "→" + t.Target, St.TileTarget, x + 7 + w + 3, vy + used - tu - 1, new() { Color = Hex(t.Color) });
         }
         return y + tileH;
     }
 
     /// <summary>Several AMS units: two a row, up to four, each with its humidity and per slot the colour, material and
-    /// percent left (unitGrid).</summary>
-    private void DrawUnits(DrawingContext dc, Model m, double y)
+    /// percent left. The rows share the height between <paramref name="top"/> and <paramref name="limit"/> evenly
+    /// (unitGrid).</summary>
+    private void DrawUnits(DrawingContext dc, Model m, double top, double limit)
     {
-        const double P = 16, W = 348, gap = 12, unitW = (W - gap) / 2;
+        const double P = 16, W = 348, gap = 24, unitW = (W - gap) / 2, unitH = 70;
+        var rows = (Math.Min(4, m.S.Units.Count) + 1) / 2;
+        var pad = Math.Max(4, (limit - top - rows * unitH) / (rows + 1));
         var slot = 0;
         for (var u = 0; u < Math.Min(4, m.S.Units.Count); u++)
         {
             var unit = m.S.Units[u];
             var ux = P + u % 2 * (unitW + gap);
-            var uy = y + u / 2 * 76;
+            var uy = top + pad + u / 2 * (unitH + pad);
             double hw = 0;
             if (unit.Humidity is { } humidity)
             {
@@ -497,7 +524,7 @@ public sealed class WidgetCard : FrameworkElement
                 Icon(dc, "drop", ux + unitW - w - 13, uy + (hu - 10) / 2, 10, SecondaryIcon, SecondaryAlpha);
                 hw = w + 13 + 6;
             }
-            var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 3;
+            var y1 = uy + Text(dc, unit.Title, St.AmsTitle, ux, uy, new() { W = unitW - hw }).Used + 5;
             var spools = unit.Spools.Take(8).ToList();
             var colW = unitW / Math.Max(spools.Count, 4);
             var d = Math.Min(24, colW - 3);
@@ -507,7 +534,7 @@ public sealed class WidgetCard : FrameworkElement
                 var sp = spools[i];
                 var cx = ux + (i + 0.5) * colW;
                 Spool(dc, cx - d / 2, y1, d, sp, active: m.Active && sp.Active);
-                var ay = y1 + d + 1;
+                var ay = y1 + d + 2;
                 var used = Text(dc, sp.Remain, St.UnitAmt, cx, ay, new() { Align = TextAlignment.Center, W = colW }).Used;
                 Text(dc, sp.Name, St.UnitMat, cx, ay + used, new() { Align = TextAlignment.Center, W = colW });
             }

@@ -420,8 +420,12 @@ public sealed class PrinterStore : Observable, IDisposable
         PrinterSession session;
         if (Session(config.Serial) is { } existing)
         {
-            // Setting a known printer up again keeps the codes ignored for it.
-            existing.Config = config with { IgnoredIssues = config.IgnoredIssues ?? existing.Config.IgnoredIssues };
+            // Setting a known printer up again keeps the codes ignored for it and its AMS order.
+            existing.Config = config with
+            {
+                IgnoredIssues = config.IgnoredIssues ?? existing.Config.IgnoredIssues,
+                AmsOrder = config.AmsOrder ?? existing.Config.AmsOrder,
+            };
             session = existing;
         }
         else
@@ -958,7 +962,7 @@ public sealed class PrinterStore : Observable, IDisposable
             PrinterConnection.Phase.Unauthorized => PrinterSnapshot.LinkState.Unauthorized,
             _ => PrinterSnapshot.LinkState.Offline,
         },
-        Status = session.Status,
+        Status = session.Status, AmsOrder = session.Config.AmsOrder,
         LastJob = _history.FirstOrDefault(j => j.PrinterSerial == session.Id && j.Outcome != JobOutcome.Running),
         SavedAt = DateTimeOffset.Now,
     };
@@ -967,6 +971,24 @@ public sealed class PrinterStore : Observable, IDisposable
     {
         Printers = _sessions.Select(Snapshot).ToList(), MenuBarSerial = MenuBarSession?.Id, SavedAt = DateTimeOffset.Now,
     };
+
+    /// <summary>Keeps the order the AMS units were dragged into on a widget, and shows it on all of them.
+    /// <paramref name="order"/> is their ids, "2,0,1,3". False when it or the serial makes no sense.</summary>
+    public bool OrderAms(string serial, string order)
+    {
+        if (Session(serial.ToUpperInvariant()) is not { } session) return false;
+        var ids = new List<int>();
+        foreach (var part in order.Split(','))
+        {
+            if (!int.TryParse(part, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                || ids.Contains(id)) return false;
+            ids.Add(id);
+        }
+        session.Config = session.Config with { AmsOrder = ids };
+        SaveConfigs();
+        WriteSnapshot(force: true);
+        return true;
+    }
 
     /// <summary>Forces a fresh widget snapshot write and reload (e.g., right after a desktop widget is added).</summary>
     public void RefreshWidgets()

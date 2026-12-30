@@ -25,8 +25,10 @@ T.test("online but older than 30 minutes: the offline look", function()
 	T.eq(m.stateLine, "Last: Benchy") -- the offline block's line (contract: offline.stateLine)
 	for _, size in ipairs({ "Small", "Medium", "Large" }) do
 		local v = BB.render(m, size, T.ctx(), 0, 0)
-		T.eq(v.out.ArtA.Greyscale, "1", size .. " art dimmed")
-		T.eq(v.out.ArtA.ImageAlpha, "140", size .. " art alpha")
+		if size ~= "Large" then -- it has no picture
+			T.eq(v.out.ArtA.Greyscale, "1", size .. " art dimmed")
+			T.eq(v.out.ArtA.ImageAlpha, "140", size .. " art alpha")
+		end
 	end
 end)
 

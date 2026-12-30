@@ -172,7 +172,7 @@ public partial class App : Application
         // A first launch from a link (a widget, bambubar://printer/…, a toast) goes where the link says; one from a
         // widget's right-click shows that widget's menu.
         if (args.Any(IsLink)) Handle(args);
-        else if (WidgetMenu.Requested(args) is not null)
+        else if (WidgetMenu.Requested(args) is not null || args.Contains(AmsOrderArgument))
             Dispatcher.InvokeAsync(() => Handle(args), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         else if (!background) ShowWindow();
         // Demo runs open the panel too, so CI's desktop screenshot shows it in place over the taskbar.
@@ -243,6 +243,8 @@ public partial class App : Application
         return _panel;
     }
 
+    private const string AmsOrderArgument = "--ams-order";
+
     /// <summary>A launch's arguments: <c>bambubar://printer/&lt;serial&gt;</c> (select it, show its page),
     /// <c>bambubar://open</c>, or just "show yourself" unless <c>--background</c>.</summary>
     private void Handle(string[] args)
@@ -251,6 +253,12 @@ public partial class App : Application
         if (WidgetMenu.Requested(args) is { } config)
         {
             if (_widgets is not null && _store is not null) WidgetMenu.Show(_widgets, _store, config);
+            return;
+        }
+        // AMS units dragged into another order on a widget: --ams-order <serial> <ids>. No window either.
+        if (Array.IndexOf(args, AmsOrderArgument) is >= 0 and var at)
+        {
+            if (at + 2 < args.Length) _store?.OrderAms(args[at + 1], args[at + 2]);
             return;
         }
         var link = args.FirstOrDefault(IsLink);
