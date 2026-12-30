@@ -85,6 +85,10 @@ public sealed record WidgetState
     {
         /// <summary>What's left in percent ("79%"), "—" when not measured, nothing for an empty slot.</summary>
         public string Remain { get; init; } = "";
+        /// <summary>"PLA Matte", "PETG Basic"; the material alone when the printer knows no more.</summary>
+        public string? Type { get; init; }
+        /// <summary>Bambu Lab's name for the colour ("Desert Tan"), when known.</summary>
+        public string? ColorName { get; init; }
     }
     public sealed record UnitView(string Title, string? Humidity, IReadOnlyList<SpoolView> Spools)
     {
@@ -291,6 +295,8 @@ public sealed class WidgetStateWriter(string folder, Func<bool>? motion = null) 
             sp.IsLoaded ? $"{sp.Brand ?? ""} {sp.DisplayName} {sp.ColorName ?? ""} · {sp.RemainDetail}".Trim() : sp.RemainText)
             {
                 Remain = sp.IsLoaded ? sp.RemainText : "",
+                Type = sp.IsLoaded ? sp.DisplayName : null,
+                ColorName = sp.IsLoaded && sp.ColorName is { Length: > 0 } colorName ? colorName : null,
             }).ToList()) { Id = u.Id }).ToList();
 
         var active = status?.ActiveSpool;

@@ -160,6 +160,8 @@ public sealed class WidgetStateTests : IDisposable
         Assert.Equal(state.Units[0].Spools, state.Spools);
         var slot = status.Ams[3].Spools[1];
         Assert.Equal(slot.IsLoaded ? slot.RemainText : "", state.Units[3].Spools[1].Remain);
+        Assert.Equal(slot.IsLoaded ? slot.DisplayName : null, state.Units[3].Spools[1].Type);
+        Assert.Equal(slot.IsLoaded ? slot.ColorName : null, state.Units[3].Spools[1].ColorName);
         // Both nozzles, each with its side.
         Assert.Equal(["left", "right"], state.Temps.Select(t => t.Side).OfType<string>().Order());
         // The order they were dragged into; units it doesn't name follow.
