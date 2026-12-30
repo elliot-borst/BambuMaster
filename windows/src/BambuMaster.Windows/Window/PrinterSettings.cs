@@ -12,7 +12,7 @@ using BambuMaster.Theme;
 namespace BambuMaster.AppWindow;
 
 /// <summary>
-/// The selected printer's own settings, at the bottom of the Printer page: its name
+/// The selected printer's own settings, on the Printer page: its name
 /// (with the announced one to fall back on), model, serial, status, address and access code, camera, ignored codes,
 /// and Forget. Built once per printer, so what's being typed survives the reports.
 /// </summary>
@@ -21,7 +21,8 @@ internal sealed class PrinterSettingsGroup
     private readonly WindowContext _ctx;
     private readonly string _serial;
     private readonly Stack _body;
-    private readonly TextField _name = new(Loc.T("Name"), width: 220);
+    private readonly TextField _name = new(Loc.T("Name"), width: 200);
+    private readonly Stack _nameButtons;
     private readonly ChromeButton _revert;
     private readonly ChromeButton _saveName;
     private readonly Region _announced = new();
@@ -30,13 +31,13 @@ internal sealed class PrinterSettingsGroup
     private readonly TextBlock _host = Ui.Text("", WRamp.Body, null, ThemeKeys.TextSecondary);
     private readonly FrameworkElement _hostRow;
     private readonly FrameworkElement _connectionEditor;
-    private readonly TextField _hostField = new(Loc.T("IP address"), width: 220);
-    private readonly TextField _codeField = new(Loc.T("Access code"), secret: true, width: 220);
+    private readonly TextField _hostField = new(Loc.T("IP address"), width: 180);
+    private readonly TextField _codeField = new(Loc.T("Access code"), secret: true, width: 180);
     private readonly ChromeButton _reconnect;
     private readonly ToggleSwitch _camera;
     private readonly Region _cameraWarning = new();
     private readonly Region _ignored = new();
-    private readonly TextField _addCodeField = new(Loc.T("HMS code"), width: 240, placeholder: "HMS_0500_0500_0001_0031", mono: true);
+    private readonly TextField _addCodeField = new(Loc.T("HMS code"), width: 210, placeholder: "HMS_0500_0500_0001_0031", mono: true);
     private readonly ChromeButton _addCodeButton;
     private readonly TextBlock _addCodeFeedback = Ui.Paragraph("", WRamp.Note, ThemeKeys.TextSecondary);
     private string _savedName = "";
@@ -53,8 +54,9 @@ internal sealed class PrinterSettingsGroup
         _revert = W.Button(Loc.T("Revert"), () => _name.Text = Config.Name, small: true);
         _saveName = W.Button(Loc.T("Save"), SaveName, accent: true, small: true);
         _name.OnChange(UpdateName).OnKeys(SaveName, () => _name.Text = Config.Name);
-        var nameControls = new Stack { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _revert, _saveName, _name } };
-        _body.Children.Add(W.Row(Loc.T("Name"), nameControls));
+        _body.Children.Add(W.Row(Loc.T("Name"), _name));
+        _nameButtons = new Stack { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { _revert, _saveName } };
+        _body.Children.Add(_nameButtons);
         _body.Children.Add(_announced.Host);
         _body.Children.Add(W.Row(Loc.T("Model"), Ui.Text(Loc.F("Bambu Lab %@", config.ModelName), WRamp.Body, null, ThemeKeys.TextSecondary)));
         _body.Children.Add(W.Row(Loc.T("Serial number"), Selectable(config.Serial, Loc.T("Serial number"))));
@@ -233,7 +235,7 @@ internal sealed class PrinterSettingsGroup
     {
         var config = Config;
         var dirty = _name.Text != config.Name;
-        _revert.Visibility = _saveName.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
+        _nameButtons.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
         _saveName.IsEnabled = _name.Text.Trim().Length > 0;
         var announced = _ctx.Store.AnnouncedName(_serial);
         _announced.Show($"{announced}|{config.Name}", () =>

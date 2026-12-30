@@ -16,14 +16,14 @@ namespace BambuMaster.AppWindow;
 internal sealed class FleetPage(WindowContext ctx) : Page(ctx)
 {
     private TextBlock _subtitle = null!;
-    private readonly AdaptiveGrid _grid = new() { MinItemWidth = 250, Spacing = 14 };
+    private readonly System.Windows.Controls.Primitives.UniformGrid _grid = new() { Margin = new Thickness(-W.Gap / 2, W.Gap / 2, -W.Gap / 2, -W.Gap / 2) };
     private readonly Dictionary<string, FleetCard> _cards = [];
 
     public override FrameworkElement Build()
     {
         _subtitle = W.Subtitle("");
         var add = W.Button(Loc.T("Add Printer…"), () => Ctx.AddPrinter(null));
-        return new Stack { Spacing = 18, Children = { W.PageHeader(Ui.Text(Loc.T("All Printers"), WRamp.PageTitle, FontWeights.SemiBold, display: true), _subtitle, add), _grid } };
+        return W.Rows((W.PageHeader(Ui.Text(Loc.T("All Printers"), WRamp.PageTitle, FontWeights.SemiBold, display: true), _subtitle, add), GridLength.Auto), (_grid, W.Star));
     }
 
     public override void Refresh()
@@ -37,13 +37,15 @@ internal sealed class FleetPage(WindowContext ctx) : Page(ctx)
             var session = order[i];
             if (!_cards.TryGetValue(session.Id, out var card))
             {
-                card = new FleetCard(Ctx, session.Id);
+                card = new FleetCard(Ctx, session.Id) { Margin = new Thickness(W.Gap / 2) };
                 _cards[session.Id] = card;
             }
             card.Update(session);
             if (!changed && _grid.Children[i] != card) changed = true;
         }
         if (!changed) return;
+        // As square as it gets, so the cards share the window evenly.
+        _grid.Columns = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(order.Count)));
         _grid.Children.Clear();
         foreach (var session in order) _grid.Children.Add(_cards[session.Id]);
     }
@@ -61,7 +63,7 @@ internal sealed class FleetPage(WindowContext ctx) : Page(ctx)
         private readonly ProgressCapsule _bar = new(5) { VerticalAlignment = VerticalAlignment.Top };
         private readonly TextBlock _percent = Ui.Tabular(Ui.Text("", Ramp.Caption, FontWeights.SemiBold));
         private readonly TextBlock _timing = Ui.Tabular(Ui.Text("", Ramp.Caption, null, ThemeKeys.TextSecondary));
-        private readonly Border _frame = new() { CornerRadius = Metrics.Card, Padding = new Thickness(12), BorderThickness = new Thickness(1) };
+        private readonly Border _frame = new() { CornerRadius = Metrics.Card, Padding = new Thickness(20), BorderThickness = new Thickness(1) };
         private string _chipKey = "";
 
         public FleetCard(WindowContext ctx, string id)
@@ -86,12 +88,13 @@ internal sealed class FleetPage(WindowContext ctx) : Page(ctx)
             // What the printer really is and where it's reached, whatever it's called in BambuMaster.
             _machine.TextTrimming = TextTrimming.CharacterEllipsis;
             // The outline is the frame's, so a card that needs attention keeps its tinted edge on hover.
-            _frame.Child = new Stack { Spacing = 10, Children = { grid, W.Divider(), _machine } };
+            _frame.Child = new Stack { Spacing = 14, VerticalAlignment = VerticalAlignment.Center, Children = { grid, W.Divider(), _machine } };
             Content = _frame;
             CornerRadius = Metrics.Card;
             Padding = new Thickness(0);
             HorizontalContentAlignment = HorizontalAlignment.Stretch;
             VerticalContentAlignment = VerticalAlignment.Stretch;
+            VerticalAlignment = VerticalAlignment.Stretch;
             Click += (_, _) =>
             {
                 ctx.Store.Select(id);

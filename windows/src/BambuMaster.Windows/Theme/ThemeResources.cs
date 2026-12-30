@@ -10,8 +10,7 @@ namespace BambuMaster.Theme;
 /// Builds the theme dictionaries: brushes for <see cref="ThemeVariant"/> under <see cref="ThemeKeys"/>, the fonts, and
 /// implicit styles for tooltips, sliders and scroll bars. Built in code rather than loose XAML so a typo fails the build,
 /// not a launch. Dictionaries are rebuilt when the theme changes; brushes are frozen. The
-/// accent and the style are <see cref="AppTheme"/>'s: Fluent's flat tokens for the Windows style, with soft
-/// gradients on top for Bambu Glass.
+/// accent is <see cref="AppTheme"/>'s; the main window puts its own surfaces on top (<see cref="WindowTheme"/>).
 /// </summary>
 public static class ThemeResources
 {
@@ -124,9 +123,6 @@ public static class ThemeResources
                 break;
         }
 
-        var isDark = variant == ThemeVariant.Dark;
-        if (variant != ThemeVariant.HighContrast && AppTheme.IsGlass) Glass(d, isDark, Palette.Rgb(accent.Fill(isDark)));
-
         // Segoe UI Variable on Windows 11; WPF falls back along the list (Segoe UI on Windows 10).
         d[ThemeKeys.FontText] = new FontFamily("Segoe UI Variable Text, Segoe UI");
         d[ThemeKeys.FontDisplay] = new FontFamily("Segoe UI Variable Display, Segoe UI");
@@ -137,30 +133,6 @@ public static class ThemeResources
         if (SliderStyle() is { } slider) d[typeof(Slider)] = slider;
         if (ScrollBarStyle() is { } scrollBar) d[typeof(ScrollBar)] = scrollBar;
         return d;
-    }
-
-    /// <summary>
-    /// The glass, as far as brushes go: the panel's own background (when Windows gives it no acrylic: Windows 10,
-    /// snapshots, high contrast aside) is a soft vertical gradient instead of a flat grey; cards and tiles get the hairline that fades from top to bottom (PanelBackground's 10 % → 3 % stroke), so they read as lit glass
-    /// modules; and the accent fills (Resume, Set Up, switches) are the tint gradient, lighter at the top.
-    /// </summary>
-    private static void Glass(ResourceDictionary d, bool dark, Color accent)
-    {
-        static Brush Vertical(Color top, Color bottom)
-        {
-            var brush = new LinearGradientBrush(top, bottom, 90);
-            brush.Freeze();
-            return brush;
-        }
-        var ink = dark ? Colors.White : Colors.Black;
-        d[ThemeKeys.CardStroke] = Vertical(Palette.WithAlpha(ink, dark ? 0.12 : 0.11), Palette.WithAlpha(ink, dark ? 0.035 : 0.04));
-        d[ThemeKeys.ControlStroke] = Vertical(Palette.WithAlpha(ink, dark ? 0.10 : 0.10), Palette.WithAlpha(ink, dark ? 0.04 : 0.05));
-        d[ThemeKeys.PanelBackground] = dark
-            ? Vertical(Color.FromRgb(0x33, 0x31, 0x31), Color.FromRgb(0x27, 0x28, 0x2B))
-            : Vertical(Color.FromRgb(0xF6, 0xF5, 0xF4), Color.FromRgb(0xEC, 0xED, 0xEF));
-        d[ThemeKeys.AccentFill] = Vertical(SpoolArt.Mix(accent, Colors.White, 0.12), SpoolArt.Mix(accent, Colors.Black, 0.06));
-        d[ThemeKeys.AccentHover] = Vertical(SpoolArt.Mix(accent, Colors.White, 0.2), accent);
-        d[ThemeKeys.AccentPressed] = Vertical(accent, SpoolArt.Mix(accent, Colors.Black, 0.12));
     }
 
     /// <summary>Fluent's tooltip: a small rounded flyout in the theme's colours.</summary>

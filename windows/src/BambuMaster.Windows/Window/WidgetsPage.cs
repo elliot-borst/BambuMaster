@@ -28,17 +28,15 @@ internal sealed class WidgetsPage(WindowContext ctx) : Page(ctx)
 
     public override FrameworkElement Build()
     {
-        _showcase = new Showcase(Ctx, TransparencyControl());
-        var page = new Stack
-        {
-            Spacing = 22,
-            Children =
-            {
-                W.PageHeader(Loc.T("Widgets"), Loc.T("Your printers on the desktop, in three sizes.")),
-                _showcase.Root,
-                AddSection(),
-            },
-        };
+        _showcase = new Showcase(Ctx);
+        var transparency = TransparencyControl();
+        transparency.Margin = new Thickness(0, 16, 0, 0);
+        var stage = W.Group(Loc.T("Widgets"), AppPage.Widgets.Glyph(),
+            W.Rows((new Remainder { MinHeight = 420, Child = _showcase.Stage }, W.Star), (transparency, GridLength.Auto)),
+            Loc.T("Your printers on the desktop, in three sizes."));
+        var placed = W.Group(Loc.T("On your desktop"), Icons.OpenWindow, _placedRegion.Host);
+        placed.Margin = new Thickness(0, 0, 0, W.Gap);
+        var page = W.Side((stage, 1.7), (W.Rows((placed, GridLength.Auto), (_showcase.Details, W.Star)), 1), (AddSection(), 1));
         if (Host is { } host) host.Changed += OnWidgetsChanged;
         ReadPlaced();
         return page;
@@ -127,26 +125,26 @@ internal sealed class WidgetsPage(WindowContext ctx) : Page(ctx)
     private FrameworkElement AddSection()
     {
         var group = W.Group(Loc.T("Add a widget"), AppPage.Widgets.Glyph(), out var body);
-        _sizePick = new Dropdown(Loc.T("Size"), Ctx.Theme, () => Enum.GetValues<WidgetHost.Size>()
-            .Select(size => new MenuEntry(WidgetMenu.Title(size), () => { _addSize = size; FillAddControls(); }, size == _addSize)).ToList(), 150);
-        _printerPick = new Dropdown(Loc.T("Printer"), Ctx.Theme, () => PrinterEntries(_addSerial, serial => { _addSerial = serial; FillAddControls(); }), 240);
+        _sizePick = Wide(new Dropdown(Loc.T("Size"), Ctx.Theme, () => Enum.GetValues<WidgetHost.Size>()
+            .Select(size => new MenuEntry(WidgetMenu.Title(size), () => { _addSize = size; FillAddControls(); }, size == _addSize)).ToList(), double.NaN));
+        _printerPick = Wide(new Dropdown(Loc.T("Printer"), Ctx.Theme, () => PrinterEntries(_addSerial, serial => { _addSerial = serial; FillAddControls(); }), double.NaN));
         _add = W.Button(Loc.T("Add Widget"), AddWidget, accent: true, glyph: "");
         _add.IsEnabled = Host is not null;
         if (Host is null) Ui.Tip(_add, Loc.T("Widgets aren't available in this run of BambuMaster."));
-        var row = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var part in new FrameworkElement[] { Labeled(Loc.T("Size"), _sizePick), Labeled(Loc.T("Printer"), _printerPick), _add })
-        {
-            part.Margin = new Thickness(0, 0, 16, 6);
-            part.VerticalAlignment = VerticalAlignment.Bottom;
-            row.Children.Add(part);
-        }
-        body.Children.Add(row);
-        body.Children.Add(_steps.Host);
+        body.Children.Add(Labeled(Loc.T("Size"), _sizePick));
+        body.Children.Add(Labeled(Loc.T("Printer"), _printerPick));
+        body.Children.Add(_add);
         body.Children.Add(W.Divider());
-        body.Children.Add(Ui.SectionLabel(Loc.T("On your desktop"), null));
-        body.Children.Add(_placedRegion.Host);
+        body.Children.Add(_steps.Host);
         FillAddControls();
         return group;
+    }
+
+    /// <summary>As wide as its column.</summary>
+    private static Dropdown Wide(Dropdown dropdown)
+    {
+        dropdown.HorizontalAlignment = HorizontalAlignment.Stretch;
+        return dropdown;
     }
 
     private static Stack Labeled(string title, FrameworkElement control) =>
@@ -203,7 +201,7 @@ internal sealed class WidgetsPage(WindowContext ctx) : Page(ctx)
         };
         var digit = Ui.Text(n.ToString(System.Globalization.CultureInfo.CurrentCulture), 12, FontWeights.Bold);
         digit.HorizontalAlignment = HorizontalAlignment.Center;
-        digit.Foreground = Palette.Brush(Palette.TintDeep);
+        digit.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextLink);
         number.Child = digit;
         grid.Children.Add(Ui.At(number, 0));
         var icon = Icons.Glyph(glyph, 14, ThemeKeys.TextSecondary);
@@ -225,27 +223,25 @@ internal sealed class WidgetsPage(WindowContext ctx) : Page(ctx)
         var list = new Stack { Spacing = 8 };
         foreach (var widget in _placed)
         {
-            var grid = Ui.Columns("Auto", "*", "Auto", "Auto", "Auto");
-            var icon = Icons.Glyph(AppPage.Widgets.Glyph(), 16, ThemeKeys.TextSecondary);
-            icon.Margin = new Thickness(0, 0, 12, 0);
-            grid.Children.Add(Ui.At(icon, 0));
             var name = $"{WidgetMenu.Title(widget.Size)} · {PrinterTitle(widget.Serial)}";
-            grid.Children.Add(Ui.At(Ui.Text(name, WRamp.Body), 1));
-            var printer = new Dropdown(Loc.T("Printer"), Ctx.Theme, () => PrinterEntries(widget.Serial, serial => host.Change(widget, widget.Size, serial)), 200)
+            var remove = W.Button(Loc.T("Remove"), () => host.Remove(widget), small: true);
+            AutomationProperties.SetHelpText(remove, name);
+            var top = Ui.Columns("*", "Auto");
+            top.Children.Add(Ui.At(Ui.Text(name, WRamp.Body, FontWeights.SemiBold), 0));
+            top.Children.Add(Ui.At(remove, 1));
+            var printer = Wide(new Dropdown(Loc.T("Printer"), Ctx.Theme, () => PrinterEntries(widget.Serial, serial => host.Change(widget, widget.Size, serial)), double.NaN)
             {
-                Text = PrinterTitle(widget.Serial), Margin = new Thickness(12, 0, 0, 0),
-            };
+                Text = PrinterTitle(widget.Serial),
+            });
             var size = new Dropdown(Loc.T("Size"), Ctx.Theme, () => Enum.GetValues<WidgetHost.Size>()
                 .Select(s => new MenuEntry(WidgetMenu.Title(s), () => host.Change(widget, s, widget.Serial), s == widget.Size)).ToList(), 120)
             {
                 Text = WidgetMenu.Title(widget.Size), Margin = new Thickness(8, 0, 0, 0),
             };
-            var remove = W.Button(Loc.T("Remove"), () => host.Remove(widget), small: true);
-            remove.Margin = new Thickness(8, 0, 0, 0);
-            AutomationProperties.SetHelpText(remove, name);
-            grid.Children.Add(Ui.At(printer, 2));
-            grid.Children.Add(Ui.At(size, 3));
-            grid.Children.Add(Ui.At(remove, 4));
+            var choices = Ui.Columns("*", "Auto");
+            choices.Children.Add(Ui.At(printer, 0));
+            choices.Children.Add(Ui.At(size, 1));
+            var grid = new Stack { Spacing = 8, Children = { top, choices } };
             // Each row a group named after its widget, so its Printer, Size and Remove say which widget they change.
             list.Children.Add(W.Card(Ui.Group(grid, name), 10));
         }
@@ -261,18 +257,17 @@ internal sealed class WidgetsPage(WindowContext ctx) : Page(ctx)
 internal sealed class Showcase : IDisposable
 {
     public const double SceneSeconds = 3.6;
-    private const double StageMargin = 26, ScenesHeight = 44, ScenesWidth = 470;
+    private const double StageMargin = 26, ScenesWidth = 470;
 
     private readonly WindowContext _ctx;
-    private readonly Grid _layout = new();
     private readonly Border _stage;
-    private readonly Border _widgetSlot = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Viewbox _widgetSlot = new() { Margin = new Thickness(StageMargin), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _scenesRow = new();
     private readonly Border _highlight;
     private readonly StackPanel _sceneButtons = new() { Orientation = Orientation.Horizontal };
     private readonly Dictionary<ShowcaseScene, (ChromeButton Button, FrameworkElement Icon, TextBlock Label)> _scenes = [];
     private readonly Dictionary<WidgetHost.Size, ChromeToggle> _sizes = [];
-    private readonly Stack _details;
+    private readonly AccessibleGroup _details;
     private readonly TextBlock _title, _summary;
     private readonly WrapPanel _features = new();
     private readonly DispatcherTimer? _timer;
@@ -282,7 +277,7 @@ internal sealed class Showcase : IDisposable
     private ShowcaseScene _scene = ShowcaseScene.Printing;
     private DateTime _sceneStart = DateTime.UtcNow;
 
-    public Showcase(WindowContext ctx, FrameworkElement transparency)
+    public Showcase(WindowContext ctx)
     {
         _ctx = ctx;
         _backgroundTransparency = ctx.Services.Widgets?.BackgroundTransparency ?? 0;
@@ -293,19 +288,10 @@ internal sealed class Showcase : IDisposable
         };
         // Capsules: a 999 radius draws ellipses in WPF.
         Ui.Capsule(_highlight);
-        _stage = Stage();
+        _stage = BuildStage();
         _title = Ui.Text("", 17, FontWeights.SemiBold);
         _summary = Ui.Paragraph("", WRamp.Detail);
-        _details = new Stack { Spacing = 14, Children = { SizePicker(), Features() } };
-
-        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.Children.Add(new Stack { Spacing = 12, Children = { _stage, transparency } });
-        _layout.Children.Add(_details);
-        _layout.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
-        Arrange(800);
+        _details = W.Group(Loc.T("Size"), "\uE740", new Stack { Spacing = 14, Children = { SizePicker(), _title, _summary, _features } });
 
         ShowSize(animate: false);
         ShowScene(animate: false);
@@ -318,7 +304,10 @@ internal sealed class Showcase : IDisposable
         }
     }
 
-    public FrameworkElement Root => _layout;
+    /// <summary>The widget on its backdrop, and the card about the size on show.</summary>
+    public FrameworkElement Stage => _stage;
+
+    public FrameworkElement Details => _details;
 
     public void SetBackgroundTransparency(int percent)
     {
@@ -331,19 +320,9 @@ internal sealed class Showcase : IDisposable
 
     public void Dispose() => _timer?.Stop();
 
-    /// <summary>Side by side when there's room for the stage and 240 px of details, else stacked (ViewThatFits).</summary>
-    private void Arrange(double width)
-    {
-        var wide = width >= ScenesWidth + 20 + 240;
-        Grid.SetColumn(_details, wide ? 1 : 0);
-        Grid.SetRow(_details, wide ? 0 : 1);
-        _details.Margin = wide ? new Thickness(20, 0, 0, 0) : new Thickness(0, 20, 0, 0);
-        Grid.SetColumnSpan(_details, wide ? 1 : 2);
-    }
-
     // MARK: Stage
 
-    private Border Stage()
+    private Border BuildStage()
     {
         // A Windows 11 "bloom" wallpaper: deep blue, a bright blue light top left and violet bottom right.
         var backdrop = new Grid();
@@ -360,12 +339,12 @@ internal sealed class Showcase : IDisposable
         // A group named "Widgets": the widget and the states the tour walks through.
         var stage = new AccessibleGroup
         {
-            CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Top, MinWidth = ScenesWidth, ClipToBounds = true,
+            CornerRadius = Metrics.Tile, BorderThickness = new Thickness(1),
+            MinWidth = ScenesWidth, ClipToBounds = true,
             Child = new Grid { Children = { backdrop, content } },
         };
         stage.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.CardStroke);
-        backdrop.SizeChanged += (_, e) => backdrop.Clip = new RectangleGeometry(new Rect(e.NewSize), 15, 15);
+        backdrop.SizeChanged += (_, e) => backdrop.Clip = new RectangleGeometry(new Rect(e.NewSize), 11, 11);
         AutomationProperties.SetName(stage, Loc.T("Widgets"));
         return stage;
     }
@@ -451,7 +430,7 @@ internal sealed class Showcase : IDisposable
             var toggle = new ChromeToggle
             {
                 Content = Ui.Text(WidgetMenu.Title(size), WRamp.Body), Height = 30, HorizontalContentAlignment = HorizontalAlignment.Center,
-                CheckedLook = ButtonLook.Standard, CornerRadius = new CornerRadius(4),
+                CheckedLook = ButtonLook.Standard, CornerRadius = new CornerRadius(8),
             };
             AutomationProperties.SetName(toggle, WidgetMenu.Title(size));
             toggle.Click += (_, _) =>
@@ -463,17 +442,11 @@ internal sealed class Showcase : IDisposable
             _sizes[size] = toggle;
             row.Children.Add(toggle);
         }
-        var box = new AccessibleGroup { Child = row, CornerRadius = Metrics.Control, Padding = new Thickness(2), BorderThickness = new Thickness(1), MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var box = new AccessibleGroup { Child = row, CornerRadius = Metrics.Control, Padding = new Thickness(2), BorderThickness = new Thickness(1)};
         box.SetResourceReference(Border.BackgroundProperty, WindowKeys.OffFill);
         box.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.ControlStroke);
         AutomationProperties.SetName(box, Loc.T("Size"));
         return box;
-    }
-
-    private Border Features()
-    {
-        var stack = new Stack { Spacing = 10, Children = { _title, _summary, _features } };
-        return W.Card(stack, 14);
     }
 
     private void FillDetails()
@@ -527,7 +500,7 @@ internal sealed class Showcase : IDisposable
         }
         // While the keyboard is on the showcase's buttons, the tour holds the scene, so it doesn't change under
         // someone reading or picking one (it moves on again once the focus leaves).
-        if (_layout.IsKeyboardFocusWithin && (DateTime.UtcNow - _sceneStart).TotalSeconds >= SceneSeconds)
+        if ((_stage.IsKeyboardFocusWithin || _details.IsKeyboardFocusWithin) && (DateTime.UtcNow - _sceneStart).TotalSeconds >= SceneSeconds)
         {
             _sceneStart = DateTime.UtcNow.AddSeconds(-SceneSeconds / 2);
             return;
@@ -565,30 +538,15 @@ internal sealed class Showcase : IDisposable
         Draw(fade: animate);
     }
 
-    /// <summary>A new card for the size; the stage grows or shrinks to it and the card fades in.</summary>
+    /// <summary>A new card for the size, as large as the stage has room for; it fades in.</summary>
     private void ShowSize(bool animate)
     {
         _card = new WidgetCard(_size);
         SetBackgroundTransparency(_backgroundTransparency);
-        var scale = _size switch { WidgetHost.Size.Small => 1.3, WidgetHost.Size.Medium => 1.1, _ => 1.0 };
+        var scale = _size switch { WidgetHost.Size.Small => 2.2, WidgetHost.Size.Medium => 1.7, _ => 1.5 };
         var card = WidgetCard.CardSize(_size);
         _widgetSlot.Child = _card;
-        _widgetSlot.LayoutTransform = new ScaleTransform(scale, scale);
-        var height = card.Height * scale + StageMargin * 2 + ScenesHeight;
-        _stage.MinWidth = Math.Max(card.Width * scale + StageMargin * 2, ScenesWidth);
-        if (animate)
-        {
-            var from = _stage.ActualHeight > 0 ? _stage.ActualHeight : height;
-            _stage.BeginAnimation(FrameworkElement.HeightProperty, new DoubleAnimation(from, height, TimeSpan.FromMilliseconds(500))
-            {
-                EasingFunction = new BackEase { Amplitude = 0.25, EasingMode = EasingMode.EaseOut },
-            });
-        }
-        else
-        {
-            _stage.BeginAnimation(FrameworkElement.HeightProperty, null);
-            _stage.Height = height;
-        }
+        (_widgetSlot.MaxWidth, _widgetSlot.MaxHeight) = (card.Width * scale, card.Height * scale);
         FillDetails();
         Draw(fade: animate);
     }

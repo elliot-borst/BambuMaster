@@ -9,7 +9,7 @@ using BambuMaster.TrayPanel;
 
 namespace BambuMaster.AppWindow;
 
-/// <summary>The window's pages; <see cref="AppPages.Order"/> is the sidebar's order.</summary>
+/// <summary>The window's pages; <see cref="AppPages.Order"/> is the menu's order.</summary>
 public enum AppPage { Fleet, Printer, Filament, Tray, Notifications, Widgets, Settings, Activity }
 
 public static class AppPages
@@ -43,20 +43,7 @@ public static class AppPages
         _ => '9',
     };
 
-    /// <summary>Segoe Fluent Icons for the SF Symbols.</summary>
-    /// <summary>Each page's colour in the sidebar: its icon sits white on a tile of it, as in Windows' Settings.</summary>
-    public static Color Tint(this AppPage page) => page switch
-    {
-        AppPage.Fleet => Color.FromRgb(0x5B, 0x6C, 0xFF),
-        AppPage.Printer => Color.FromRgb(0x1F, 0xBF, 0x63),
-        AppPage.Filament => Color.FromRgb(0xFF, 0x8A, 0x3D),
-        AppPage.Tray => Color.FromRgb(0x14, 0xB0, 0xC4),
-        AppPage.Notifications => Color.FromRgb(0xFF, 0x4F, 0x5E),
-        AppPage.Widgets => Color.FromRgb(0xA2, 0x5C, 0xFF),
-        AppPage.Settings => Color.FromRgb(0x7D, 0x87, 0x96),
-        _ => Color.FromRgb(0xE8, 0x4C, 0xA5),
-    };
-
+    /// <summary>The page's icon (Segoe Fluent Icons).</summary>
     public static string Glyph(this AppPage page) => page switch
     {
         AppPage.Fleet => "",          // ViewAll (square.grid.2x2)
@@ -134,33 +121,35 @@ internal abstract class Page(WindowContext ctx) : IDisposable
     protected WindowContext Ctx { get; } = ctx;
     protected PrinterStore Store => Ctx.Store;
 
-    /// <summary>The page uses the whole window and never scrolls (<see cref="FitBox"/>).</summary>
-    public virtual bool FillsWindow => false;
-
     public abstract FrameworkElement Build();
     public virtual void Refresh() { }
     public virtual void Dispose() { }
 }
 
-/// <summary>Gives a page the room there is. When that's less than the page needs (a small window), the page is drawn
+/// <summary>Gives a page (or the header) the room there is. When that's less than the page needs (a small window), the page is drawn
 /// smaller as a whole instead of scrolling.</summary>
 internal sealed class FitBox : Decorator
 {
     /// <summary>The narrowest a page is laid out; below it, it shrinks.</summary>
-    private const double DesignWidth = 1500;
+    private const double DesignWidth = 1700;
 
     private double _scale = 1;
 
     protected override Size MeasureOverride(Size available)
     {
         if (Child is not { } child) return default;
-        if (double.IsInfinity(available.Width) || double.IsInfinity(available.Height))
+        if (double.IsInfinity(available.Width))
         {
             _scale = 1;
             child.Measure(available);
             return child.DesiredSize;
         }
         _scale = Math.Min(1, available.Width / DesignWidth);
+        if (double.IsInfinity(available.Height))
+        {
+            child.Measure(new Size(available.Width / _scale, double.PositiveInfinity));
+            return new Size(available.Width, child.DesiredSize.Height * _scale);
+        }
         // Smaller also means wider, which can need less height (text wraps less): close in on the scale that fits.
         for (var i = 0; i < 4; i++)
         {
@@ -178,6 +167,50 @@ internal sealed class FitBox : Decorator
         if (Child is not { } child) return final;
         child.RenderTransform = _scale < 1 ? new ScaleTransform(_scale, _scale) : Transform.Identity;
         child.Arrange(new Rect(0, 0, final.Width / _scale, final.Height / _scale));
+        return final;
+    }
+}
+
+/// <summary>Takes the room that's left and asks for no more than <see cref="FrameworkElement.MinHeight"/>, so what's in it
+/// never makes the page shrink: a picture that adapts, a list that shows as many rows as fit. With <see cref="Shrinks"/>
+/// the content is drawn smaller until it fits, centred.</summary>
+internal sealed class Remainder : Decorator
+{
+    public bool Shrinks { get; init; }
+
+    private double _scale = 1;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        if (Child is not { } child) return default;
+        if (double.IsInfinity(available.Height))
+        {
+            child.Measure(available);
+            return new Size(child.DesiredSize.Width, 0);
+        }
+        _scale = 1;
+        if (!Shrinks)
+        {
+            child.Measure(available);
+            return new Size(child.DesiredSize.Width, Math.Min(child.DesiredSize.Height, available.Height));
+        }
+        child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = child.DesiredSize;
+        if (size.Width > 0 && size.Height > 0) _scale = Math.Min(1, Math.Min(available.Width / size.Width, available.Height / size.Height));
+        return new Size(size.Width * _scale, size.Height * _scale);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        if (Child is not { } child) return final;
+        if (!Shrinks)
+        {
+            child.Arrange(new Rect(final));
+            return final;
+        }
+        var size = child.DesiredSize;
+        child.RenderTransform = _scale < 1 ? new ScaleTransform(_scale, _scale) : Transform.Identity;
+        child.Arrange(new Rect((final.Width - size.Width * _scale) / 2, (final.Height - size.Height * _scale) / 2, size.Width, size.Height));
         return final;
     }
 }

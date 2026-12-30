@@ -329,7 +329,7 @@ public static class A11yCheck
                     window.Show(page);
                     await Settle();
                     await SceneAsync($"window-{page.ToString().ToLowerInvariant()}", window, window.View);
-                    if (page == AppPage.Activity) await ActivityMoreAsync(store, window);
+                    if (page == AppPage.Activity) await ActivityPagesAsync(store, window);
                 }
                 window.AddPrinter(null);
                 await Settle();
@@ -355,42 +355,38 @@ public static class A11yCheck
         }
 
         /// <summary>
-        /// "Show more" on the Activity page: the link goes with the rows it replaces, so Enter on it must leave the
-        /// keyboard on the page (the next link, or the filters once everything is shown) and the page where it was, not
-        /// scrolled down past the rows that just appeared. More than two pages of events are logged while the page is
-        /// on show, which it has to follow.
+        /// The pages of events on the Activity page: Enter on "Older" keeps the keyboard on it, and on the last page, where
+        /// it turns itself off, the focus moves to "Newer". More events than fit are logged while the page is on show,
+        /// which it has to follow.
         /// </summary>
-        private async Task ActivityMoreAsync(PrinterStore store, MainWindow window)
+        private async Task ActivityPagesAsync(PrinterStore store, MainWindow window)
         {
-            const string scene = "window-activity-more";
+            const string scene = "window-activity-pages";
             if (store.Current is not { } printer) return;
-            ChromeButton? More() => Find<ChromeButton>(window.View, b => AutomationProperties.GetName(b) == Loc.T("Show more") && b.IsVisible);
-            bool Focused() => Keyboard.FocusedElement is UIElement { IsVisible: true } focused && InScope(window.View, focused);
-            for (var i = 0; i < 405; i++)
+            ChromeButton? Pager(string name) => Find<ChromeButton>(window.View, b => AutomationProperties.GetName(b) == name && b.IsVisible);
+            for (var i = 0; i < 120; i++)
                 store.Activity.Record(ActivityLog.Category.Action, printer.Config.Name, i % 2 == 0 ? "Chamber light on" : "Chamber light off", ActivityLog.Outcome.Sent);
             await Settle();
-            if (More() is not { } first)
+            if (Pager(Loc.T("Older")) is not { IsEnabled: true } older || Pager(Loc.T("Newer")) is not { } newer)
             {
-                Problem(scene, "no \"Show more\" after 405 events were logged with the page on show");
+                Problem(scene, "no \"Older\" after 120 events were logged with the page on show");
                 return;
             }
             await SceneAsync(scene, window, window.View);
-            Keyboard.Focus(first);
+            Keyboard.Focus(older);
             await Settle();
-            var scroller = Find<ScrollViewer>(window.View, s => s.IsAncestorOf(first));
-            var offset = scroller?.VerticalOffset ?? 0;
-            await PressAsync(Key.Enter, window);
-            await Settle();
-            var second = More();
-            if (second is null || ReferenceEquals(second, first)) Problem(scene, "Enter on \"Show more\" didn't show the second page with a link to the third");
-            else if (!ReferenceEquals(Keyboard.FocusedElement, second)) Problem(scene, $"after \"Show more\" the keyboard focus isn't on the next one (it's on {Describe(Keyboard.FocusedElement)})");
-            if (scroller is not null && Math.Abs(scroller.VerticalOffset - offset) > 60)
-                Problem(scene, $"\"Show more\" scrolled the page from {offset:0} to {scroller.VerticalOffset:0}, past the rows it added");
-            if (second is null) return;
-            await PressAsync(Key.Enter, window);
-            await Settle();
-            if (More() is not null) Problem(scene, "\"Show more\" is still there with every event shown");
-            if (!Focused()) Problem(scene, $"the last \"Show more\" lost the keyboard focus (it's on {Describe(Keyboard.FocusedElement)})");
+            for (var page = 0; page < 120 && older.IsEnabled; page++)
+            {
+                if (!ReferenceEquals(Keyboard.FocusedElement, older))
+                {
+                    Problem(scene, $"\"Older\" lost the keyboard focus (it's on {Describe(Keyboard.FocusedElement)})");
+                    return;
+                }
+                await PressAsync(Key.Enter, window);
+                await Settle();
+            }
+            if (older.IsEnabled) Problem(scene, "\"Older\" never reached the last page");
+            else if (!ReferenceEquals(Keyboard.FocusedElement, newer)) Problem(scene, $"on the last page the keyboard focus isn't on \"Newer\" (it's on {Describe(Keyboard.FocusedElement)})");
         }
 
         // MARK: A scene

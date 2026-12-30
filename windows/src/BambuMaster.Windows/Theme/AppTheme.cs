@@ -6,29 +6,21 @@ namespace BambuMaster.Theme;
 
 public enum ThemeVariant { Light, Dark, HighContrast }
 
-/// <summary>Everything a view is built for: light, dark or high contrast, the style and the accent. A view rebuilds when
-/// it changes.</summary>
-public readonly record struct ThemeLook(ThemeVariant Variant, AppearanceStyle Style, AccentShades Accent);
-
 /// <summary>
-/// The app's theme: Settings → Appearance (mode, style, accent) over Windows' own ("Choose your app mode":
-/// <c>AppsUseLightTheme</c>, the accent colour), high contrast over everything, and the animation setting, with a
+/// The app's theme: Settings → Appearance (the mode) over Windows' own ("Choose your app mode":
+/// <c>AppsUseLightTheme</c>), high contrast over everything, and the animation setting, with a
 /// notification when any of them changes. The taskbar follows the other switch (<c>SystemUsesLightTheme</c>), which
 /// only the tray glyph and its menu read.
 /// </summary>
 public static class AppTheme
 {
     private static bool _listening;
-    private static ThemeLook? _last;
+    private static ThemeVariant? _last;
     private static event Action? ChangedInternal;
     private static AppSettings _settings = new(null);
     private static AppearanceMode _mode;
-    private static AppearanceStyle _style;
-    private static AccentChoice _accent;
-    /// <summary>Windows' accent, read once and again when Windows says its colours changed.</summary>
-    private static AccentShades? _systemAccent;
 
-    /// <summary>Raised on the UI thread when the app theme, the appearance settings, Windows' accent or high contrast
+    /// <summary>Raised on the UI thread when the app theme, the mode or high contrast
     /// change.</summary>
     public static event Action? Changed
     {
@@ -37,7 +29,7 @@ public static class AppTheme
             if (!_listening)
             {
                 _listening = true;
-                _last ??= Look;
+                _last ??= Current;
                 SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
             }
             ChangedInternal += value;
@@ -51,8 +43,6 @@ public static class AppTheme
     {
         _settings = settings;
         _mode = Appearance.ParseMode(settings.Get<string>(AppSettings.Keys.AppearanceMode));
-        _style = Appearance.ParseStyle(settings.Get<string>(AppSettings.Keys.AppearanceStyle));
-        _accent = Appearance.ParseAccent(settings.Get<string>(AppSettings.Keys.AccentColor));
         Notify();
     }
 
@@ -63,30 +53,8 @@ public static class AppTheme
         set { _mode = value; Save(AppSettings.Keys.AppearanceMode, value.RawValue()); }
     }
 
-    /// <summary>Windows 11's look or Bambu Glass. Read when views are built (<see cref="Metrics"/>' radii,
-    /// <see cref="ThemeResources"/>' brushes); a change rebuilds them.</summary>
-    public static AppearanceStyle Style
-    {
-        get => _style;
-        set { _style = value; Save(AppSettings.Keys.AppearanceStyle, value.RawValue()); }
-    }
-
-    public static AccentChoice AccentChoice
-    {
-        get => _accent;
-        set { _accent = value; Save(AppSettings.Keys.AccentColor, value.RawValue()); }
-    }
-
-    /// <summary>The chosen accent's shades; Windows' own for <see cref="AccentChoice.System"/>.</summary>
-    public static AccentShades Accent => Shades(_accent);
-
-    /// <summary>An accent's shades (the Settings page's swatches).</summary>
-    public static AccentShades Shades(AccentChoice choice) => choice.Preset() ?? (_systemAccent ??= SystemAccent());
-
-    /// <summary>The Bambu Glass style is on.</summary>
-    public static bool IsGlass => _style == AppearanceStyle.Glass;
-
-    public static ThemeLook Look => new(Current, _style, Accent);
+    /// <summary>The app's accent (DESIGN.md).</summary>
+    public static AccentShades Accent => Appearance.Accent;
 
     public static ThemeVariant Current
     {
@@ -116,25 +84,6 @@ public static class AppTheme
         }
     }
 
-    /// <summary>Windows' accent colour (Settings → Personalisation → Colours), as Fluent shades it; Bambu green where it
-    /// can't be read.</summary>
-    private static AccentShades SystemAccent()
-    {
-        byte[]? palette = null;
-        int? dwm = null;
-        try
-        {
-            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"))
-                palette = key?.GetValue("AccentPalette") as byte[];
-            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM"))
-                dwm = key?.GetValue("AccentColor") is int v ? v : null;
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
-        {
-        }
-        return Appearance.FromWindows(palette, dwm);
-    }
-
     /// <summary>"Show animations in Windows" is on (Settings → Accessibility → Visual effects).</summary>
     public static bool AnimationsEnabled => SystemParameters.ClientAreaAnimation;
 
@@ -154,7 +103,6 @@ public static class AppTheme
     {
         if (e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.Accessibility
             or UserPreferenceCategory.VisualStyle)) return;
-        _systemAccent = null;
         Notify();
     }
 
@@ -162,7 +110,7 @@ public static class AppTheme
     /// not now: a setting chosen in a menu re-themes after the click is done with the menu and the page it rebuilds.</summary>
     private static void Notify()
     {
-        var now = Look;
+        var now = Current;
         if (_last == now) return;
         _last = now;
         // SystemEvents raises on its own thread unless a window pumps it; hop to the UI thread either way.

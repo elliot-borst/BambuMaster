@@ -17,53 +17,6 @@ using BambuMaster.TrayPanel;
 
 namespace BambuMaster.AppWindow;
 
-/// <summary>Lays its children out in columns: a fixed number, or as many of at least <see cref="MinItemWidth"/> as fit
-///. Rows are as tall as their tallest item.</summary>
-internal sealed class AdaptiveGrid : System.Windows.Controls.Panel
-{
-    public int Columns { get; init; }
-    public double MinItemWidth { get; init; } = 250;
-    public double Spacing { get; init; } = 14;
-
-    private int ColumnsFor(double width) =>
-        Columns > 0 ? Columns : Math.Max(1, (int)((width + Spacing) / (MinItemWidth + Spacing)));
-
-    private double ItemWidth(double width, int columns) => Math.Max(0, (width - (columns - 1) * Spacing) / columns);
-
-    protected override Size MeasureOverride(Size available)
-    {
-        var width = double.IsInfinity(available.Width) ? MinItemWidth * Math.Max(1, Columns) : available.Width;
-        var columns = ColumnsFor(width);
-        var item = ItemWidth(width, columns);
-        double height = 0, row = 0;
-        var i = 0;
-        foreach (UIElement child in InternalChildren)
-        {
-            child.Measure(new Size(item, double.PositiveInfinity));
-            row = Math.Max(row, child.DesiredSize.Height);
-            if (++i % columns == 0) { height += row + Spacing; row = 0; }
-        }
-        if (i % columns != 0) height += row; else if (i > 0) height -= Spacing;
-        return new Size(width, Math.Max(0, height));
-    }
-
-    protected override Size ArrangeOverride(Size final)
-    {
-        var columns = ColumnsFor(final.Width);
-        var item = ItemWidth(final.Width, columns);
-        var children = InternalChildren.Cast<UIElement>().ToList();
-        double y = 0;
-        for (var start = 0; start < children.Count; start += columns)
-        {
-            var rowItems = children.Skip(start).Take(columns).ToList();
-            var row = rowItems.Max(c => c.DesiredSize.Height);
-            for (var c = 0; c < rowItems.Count; c++) rowItems[c].Arrange(new Rect(c * (item + Spacing), y, item, row));
-            y += row + Spacing;
-        }
-        return final;
-    }
-}
-
 /// <summary>
 /// One of the printer's issues: the message, its code with a copy button that ticks for
 /// 1.5 s, the wiki link (resolved to the code's own page when clicked), Ignore (hides the code on this printer for
@@ -115,7 +68,7 @@ internal sealed class IssueBanner : Border
         {
             var link = W.Link(Loc.T("Ignore"), ignore, size: 12);
             link.Margin = new Thickness(10, 0, 0, 0);
-            Ui.Tip(link, Loc.T("Never show this code for this printer. You can show it again at the bottom of the Printer page."));
+            Ui.Tip(link, Loc.T("Never show this code for this printer. You can show it again in the printer's settings on the Printer page."));
             row.Children.Add(link);
         }
         var grid = Ui.Columns("Auto", "*", "Auto");
@@ -262,48 +215,61 @@ internal static class StateChip
     }
 }
 
-/// <summary>The camera on the Printer page: a heading with the stream's details, the pop-out
-/// button (Ctrl+K) and Hide/Show, then the picture at the page's width, as tall as its shape makes it.</summary>
+/// <summary>The camera on the Printer page: the picture as large as the card allows, with the stream's details, the pop-out
+/// button (Ctrl+K) and Hide/Show in its heading. With the camera off, the way to turn it on.</summary>
 internal static class CameraCard
 {
     public static FrameworkElement Build(WindowContext ctx, PrinterSession session, Action changed)
     {
+        if (!session.ShowsCamera) return Off(ctx, session);
         var shown = ctx.Settings.Get(WindowSettings.CameraOnPrinterPage, true);
         var feed = session.Camera;
-        var header = Ui.Columns("*", "Auto", "Auto", "Auto");
-        header.Children.Add(Ui.At(Ui.SectionLabel(Loc.T("Camera"), null), 0));
-        var detail = Ui.Text("", Ramp.Caption, null, ThemeKeys.TextTertiary);
-        detail.Margin = new Thickness(6, 0, 4, 0);
-        header.Children.Add(Ui.At(detail, 1));
+        var detail = Ui.Text("", WRamp.Note, null, ThemeKeys.TextTertiary);
         var popOut = new ChromeButton { Width = 28, Height = 28, Padding = new Thickness(0), Content = Icons.Glyph(Icons.OpenWindow, 12) };
         AutomationProperties.SetName(popOut, Loc.T("Open the camera in its own window"));
         AutomationProperties.SetAcceleratorKey(popOut, "Ctrl+K");
         Ui.Tip(popOut, Loc.T("Open the camera in its own window"));
         popOut.Click += (_, _) => CameraWindow.Show(session);
-        header.Children.Add(Ui.At(popOut, 2));
         var toggle = W.Link(shown ? Loc.T("Hide") : Loc.T("Show"), () =>
         {
             ctx.Settings.Set(WindowSettings.CameraOnPrinterPage, !shown);
             changed();
-        }, size: 12);
-        header.Children.Add(Ui.At(toggle, 3));
-        var stack = new Stack { Spacing = 8, Children = { header } };
+        }, size: WRamp.Note);
+        var actions = new Stack { Orientation = Orientation.Horizontal, Spacing = 6, Children = { detail, popOut, toggle } };
         AspectBox? box = null;
+        var room = new Remainder { MinHeight = shown ? 280 : 0 };
         if (shown)
         {
-            box = new AspectBox { Ratio = feed.AspectRatio, Child = new CameraPlayer(compact: false, cornerRadius: Metrics.Hero.TopLeft) { Session = session } };
-            stack.Children.Add(box);
+            box = new AspectBox
+            {
+                Ratio = feed.AspectRatio, Child = new CameraPlayer(compact: false, cornerRadius: Metrics.Tile.TopLeft) { Session = session },
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            room.Child = box;
         }
+        var card = W.Group(Loc.T("Camera"), Icons.Camera, room, trailing: actions);
         void Update()
         {
             detail.Text = shown ? feed.Detail ?? "" : "";
             if (box is not null) box.Ratio = feed.AspectRatio;
         }
         void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Update();
-        stack.Loaded += (_, _) => { feed.PropertyChanged += OnChanged; Update(); };
-        stack.Unloaded += (_, _) => feed.PropertyChanged -= OnChanged;
+        card.Loaded += (_, _) => { feed.PropertyChanged += OnChanged; Update(); };
+        card.Unloaded += (_, _) => feed.PropertyChanged -= OnChanged;
         Update();
-        return stack;
+        return card;
+    }
+
+    private static AccessibleGroup Off(WindowContext ctx, PrinterSession session)
+    {
+        var everywhere = !ctx.Store.CameraEnabled;
+        var note = W.Note(everywhere ? Loc.T("The camera is off for every printer in Settings.") : Loc.T("Shows the printer's live view."), size: WRamp.Detail);
+        note.TextAlignment = TextAlignment.Center;
+        var show = everywhere
+            ? W.Button(Loc.T("Open Settings"), () => ctx.Show(AppPage.Settings))
+            : W.Button(Loc.T("Show"), () => ctx.Store.SetCameraEnabled(true, session.Id), accent: true);
+        show.HorizontalAlignment = HorizontalAlignment.Center;
+        return W.Group(Loc.T("Camera"), Icons.Camera, new Stack { Spacing = 14, VerticalAlignment = VerticalAlignment.Center, Children = { note, show } });
     }
 }
 

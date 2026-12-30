@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -15,35 +14,21 @@ using BambuMaster.Core;
 using BambuMaster.Core.App;
 using BambuMaster.Core.Model;
 using BambuMaster.Core.Protocol;
+using BambuMaster.Platform;
 using BambuMaster.Theme;
 using BambuMaster.TrayPanel;
 
 namespace BambuMaster.AppWindow;
 
 /// <summary>
-/// The main window's content: a title strip, the sidebar (printer picker with several printers,
-/// the pages, the printer's footer with one) and the page on a layer over the backdrop, washed in the colour of the
-/// printer's state. Lives in <see cref="MainWindow"/>, or alone for <c>--snapshot</c>. Follows the store while live
-/// and redraws at most once per dispatcher turn.
+/// The main window's content: the title bar, the header (the app's name, the pages as a row of tabs, the printer and its
+/// state, Settings) and the page, which fills the rest and never scrolls. Lives in <see cref="MainWindow"/>, or alone for
+/// <c>--snapshot</c>. Follows the store while live and redraws at most once per dispatcher turn.
 /// </summary>
 public sealed class WindowView : Border, IDisposable
 {
-    /// <summary>The strip at the top that is the window's caption (drag, double-click, Windows' own buttons): 40 until
-    /// the window measures Windows' caption buttons and matches their height (MainWindow.FitCaption), so the buttons
-    /// and the app's name share one line.</summary>
-    public const double DefaultTitleHeight = 40;
-    private double _titleHeight = DefaultTitleHeight;
-    private RowDefinition? _titleRow;
-
-    public double TitleHeight
-    {
-        get => _titleHeight;
-        set
-        {
-            _titleHeight = value;
-            if (_titleRow is not null) _titleRow.Height = new GridLength(value);
-        }
-    }
+    /// <summary>The title bar's height, and the window's drag area.</summary>
+    public const double TitleHeight = 34;
 
     private readonly PrinterStore _store;
     private readonly AppSettings _settings;
@@ -52,16 +37,11 @@ public sealed class WindowView : Border, IDisposable
     private readonly HashSet<PrinterSession> _watched = [];
     private readonly Dictionary<AppPage, NavItem> _nav = [];
     private WindowContext _ctx = null!;
-    /// <summary>The width of a page that scrolls.</summary>
-    private const double ReadingWidth = 860;
-
     private Border _pageHost = null!;
-    private ScrollViewer _scroller = null!;
-    private Region _picker = null!;
-    private Region _footer = null!;
+    private Region _printer = null!;
     private AccessibleGroup _layer = null!;
-    private FrameworkElement _appName = null!;
-    private bool _showsAppName = true;
+    private TextBlock _maximize = null!;
+    private ChromeButton _maximizeButton = null!;
     private Page? _page;
     private FrameworkElement? _pageRoot;
     private string _route = "";
@@ -71,7 +51,6 @@ public sealed class WindowView : Border, IDisposable
     private const int KeptPages = 8;
     private bool _pending;
     private bool _live = true;
-    private bool _transparent;
 
     public WindowView(PrinterStore store, AppSettings settings, WindowServices services, ThemeVariant variant, bool animate)
     {
@@ -94,7 +73,7 @@ public sealed class WindowView : Border, IDisposable
     public ThemeVariant Variant { get; private set; }
     public ResourceDictionary Theme { get; private set; } = null!;
 
-    /// <summary>The page the sidebar has selected.</summary>
+    /// <summary>The page the menu has selected.</summary>
     public AppPage Section { get; private set; } = AppPage.Printer;
 
     /// <summary>The Printer page shows setup for another printer.</summary>
@@ -117,18 +96,15 @@ public sealed class WindowView : Border, IDisposable
         }
     }
 
-    /// <summary>Over Mica the window paints no background of its own.</summary>
-    public bool TransparentBackground
+    /// <summary>The window is maximized: its button restores it.</summary>
+    public bool Maximized
     {
-        get => _transparent;
-        set { _transparent = value; PaintBackground(); }
-    }
-
-    /// <summary>The app's mark and name in the title strip; off where Windows draws its own title bar (Windows 10).</summary>
-    public bool ShowsAppName
-    {
-        get => _showsAppName;
-        set { _showsAppName = value; _appName.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+        set
+        {
+            _maximize.Text = value ? "\uE923" : "\uE922";
+            var name = value ? Loc.T("Restore") : Loc.T("Maximize");
+            AutomationProperties.SetName(_maximizeButton, name);
+        }
     }
 
     public void Show(AppPage page)
@@ -149,12 +125,11 @@ public sealed class WindowView : Border, IDisposable
     }
 
     /// <summary>Follows a change of the Windows theme or of Settings → Appearance: rebuilds the window and its page, and
-    /// puts the scroll position and keyboard focus back (a mode picked in Settings keeps focus on its drop-down).</summary>
+    /// puts the keyboard focus back (a mode picked in Settings keeps focus on its drop-down).</summary>
     public void ApplyTheme(ThemeVariant variant)
     {
-        if (AppTheme.Look with { Variant = variant } == _look) return;
+        if (variant == _look) return;
         var focus = FocusedName();
-        var offset = _scroller.VerticalOffset;
         Variant = variant;
         _page?.Dispose();
         _page = null;
@@ -164,12 +139,11 @@ public sealed class WindowView : Border, IDisposable
         _route = "";
         Build();
         Refresh();
-        _scroller.ScrollToVerticalOffset(offset);
         if (focus is not null) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Refocus(focus));
     }
 
     /// <summary>What the window was built for.</summary>
-    private ThemeLook _look;
+    private ThemeVariant? _look;
 
     /// <summary>The screen reader name of the control with keyboard focus in this view, if it has one.</summary>
     private string? FocusedName() =>
@@ -196,13 +170,13 @@ public sealed class WindowView : Border, IDisposable
 
     private void Build()
     {
-        _look = AppTheme.Look with { Variant = Variant };
+        _look = Variant;
         Theme = WindowTheme.Create(Variant);
         Resources.MergedDictionaries.Clear();
         Resources.MergedDictionaries.Add(Theme);
         SetResourceReference(TextElement.FontFamilyProperty, ThemeKeys.FontText);
         SetResourceReference(TextElement.ForegroundProperty, ThemeKeys.TextPrimary);
-        PaintBackground();
+        SetResourceReference(BackgroundProperty, WindowKeys.WindowBackground);
         var dark = ThemeResources.IsDark(Variant);
         var panel = new PanelContext
         {
@@ -217,100 +191,106 @@ public sealed class WindowView : Border, IDisposable
         };
 
         var root = new Grid();
-        root.RowDefinitions.Add(_titleRow = new RowDefinition { Height = new GridLength(TitleHeight) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(TitleHeight) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SidebarWidth()) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var title = TitleStrip();
-        Grid.SetColumnSpan(title, 2);
-        root.Children.Add(Ui.At(title, 0, 0));
-        root.Children.Add(Ui.At(Sidebar(), 0, 1));
-        root.Children.Add(Ui.At(Layer(), 1, 1));
+        root.Children.Add(Ui.At(TitleBar(), 0, 0));
+        root.Children.Add(Ui.At(new FitBox { Child = Header() }, 0, 1));
+        _pageHost = new Border { Margin = new Thickness(24, 0, 24, 24) };
+        // A group named after the page, so screen readers say where they are on the way in, and the page's buttons
+        // aren't mistaken for the menu's (the printer picker and an All Printers card share the printer's name).
+        _layer = new AccessibleGroup { Child = _pageHost };
+        root.Children.Add(Ui.At(_layer, 0, 2));
         Child = root;
     }
 
-    /// <summary>Just wide enough for the longest page name in this language, within the sidebar column (190 to
-    /// 260): a fixed 248 left a wide empty strip between the names and the page.</summary>
-    private double SidebarWidth()
+    /// <summary>The app's icon at <paramref name="size"/>; the printer glyph only without the file.</summary>
+    private static FrameworkElement Logo(double size)
     {
-        var family = TryFindResource(ThemeKeys.FontText) as FontFamily ?? new FontFamily("Segoe UI");
-        var typeface = new Typeface(family, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        var longest = AppPages.Order.Max(page => new FormattedText(page.Title(), CultureInfo.CurrentUICulture,
-            FlowDirection.LeftToRight, typeface, NavItem.LabelSize, Brushes.Black, 1).WidthIncludingTrailingWhitespace);
-        return Math.Clamp(Math.Ceiling(longest + NavItem.Chrome), 190, 260);
-    }
-
-    private void PaintBackground()
-    {
-        if (_transparent) Background = Brushes.Transparent;
-        else SetResourceReference(BackgroundProperty, WindowKeys.WindowBackground);
-    }
-
-    /// <summary>The app's mark and name on the left; the rest is the window's caption.</summary>
-    private Grid TitleStrip()
-    {
-        var grid = Ui.Columns("Auto", "*");
-        // BambuMaster's icon, as the taskbar and Start show it; the printer glyph only without the file.
-        FrameworkElement mark = W.AppIcon(32) is { } icon
-            ? new DecorativeImage { Source = icon, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center }
-            : Icons.Glyph(Icons.Printer, 14, null, Palette.Brush(Palette.Accent));
+        FrameworkElement mark = W.AppIcon((int)size * 2) is { } icon
+            ? new DecorativeImage { Source = icon, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center }
+            : Icons.Glyph(Icons.Printer, size * 0.85, null, Palette.Brush(Palette.Tint));
         RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.HighQuality);
-        mark.Margin = new Thickness(14, 0, 9, 0);
-        var name = Ui.Text("BambuMaster", 12, null, ThemeKeys.TextSecondary);
-        _appName = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, name }, Visibility = _showsAppName ? Visibility.Visible : Visibility.Collapsed };
-        grid.Children.Add(Ui.At(_appName, 0));
-        return grid;
+        return mark;
     }
 
-    private FrameworkElement Sidebar()
+    /// <summary>The window's caption: the app's icon and name on the left, minimize, maximize and close on the right.</summary>
+    private Border TitleBar()
     {
-        _picker = new Region();
-        _footer = new Region();
-        var list = new NavList { Margin = new Thickness(4, 4, 4, 0) };
-        KeyboardNavigation.SetDirectionalNavigation(list, KeyboardNavigationMode.Contained);
+        var mark = Logo(18);
+        mark.Margin = new Thickness(16, 0, 10, 0);
+        var grid = Ui.Columns("Auto", "*", "Auto", "Auto", "Auto");
+        grid.Children.Add(Ui.At(mark, 0));
+        grid.Children.Add(Ui.At(Ui.Text($"BambuMaster v{AppVersion.Marketing}", 11, null, ThemeKeys.TextSecondary), 1));
+        grid.Children.Add(Ui.At(CaptionButton("\uE921", Loc.T("Minimize"), SystemCommands.MinimizeWindow, out _), 2));
+        _maximizeButton = CaptionButton("\uE922", Loc.T("Maximize"), window =>
+        {
+            if (window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(window);
+            else SystemCommands.MaximizeWindow(window);
+        }, out _maximize);
+        grid.Children.Add(Ui.At(_maximizeButton, 3));
+        grid.Children.Add(Ui.At(CaptionButton("\uE8BB", Loc.T("Close"), SystemCommands.CloseWindow, out _, WindowKeys.CloseHover), 4));
+        var bar = new Border { Child = grid, BorderThickness = new Thickness(0, 0, 0, 1) };
+        bar.SetResourceReference(BackgroundProperty, WindowKeys.TitleBar);
+        bar.SetResourceReference(BorderBrushProperty, ThemeKeys.CardStroke);
+        return bar;
+    }
+
+    private ChromeButton CaptionButton(string glyph, string name, Action<Window> click, out TextBlock icon, string hover = WindowKeys.NavHover)
+    {
+        icon = Icons.Glyph(glyph, 10, ThemeKeys.TextPrimary);
+        var button = new ChromeButton
+        {
+            Width = 46, Height = TitleHeight - 1, Padding = new Thickness(0), CornerRadius = new CornerRadius(0), Content = icon,
+            Look = new ButtonLook(null, hover, WindowKeys.NavPressed),
+        };
+        AutomationProperties.SetName(button, name);
+        WindowChrome.SetIsHitTestVisibleInChrome(button, true);
+        button.Click += (_, _) => { if (Window.GetWindow(this) is { } window) click(window); };
+        return button;
+    }
+
+    /// <summary>The app's name and version, the pages, the printer, and Settings on its own at the far right.</summary>
+    private Grid Header()
+    {
+        var name = Ui.Text("BambuMaster", 18, FontWeights.Bold, ThemeKeys.TextLink);
+        var version = Ui.Text($"Version {AppVersion.Marketing}", 11, FontWeights.SemiBold, ThemeKeys.TextSecondary);
+        var titles = new StackPanel { Margin = new Thickness(12, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center, Children = { name, version } };
         _nav.Clear();
-        foreach (var page in AppPages.Order)
+        _printer = new Region();
+        _printer.Host.Margin = new Thickness(12, 0, 12, 0);
+        var header = Ui.Columns("Auto", "Auto", "Auto", "*", "Auto", "Auto");
+        header.Margin = new Thickness(24, 14, 24, 18);
+        header.Children.Add(Ui.At(Logo(38), 0));
+        header.Children.Add(Ui.At(titles, 1));
+        header.Children.Add(Ui.At(Tabs("BambuMaster", AppPages.Order.Where(page => page != AppPage.Settings)), 2));
+        header.Children.Add(Ui.At(_printer.Host, 4));
+        header.Children.Add(Ui.At(Tabs(Loc.T("Settings"), [AppPage.Settings]), 5));
+        return header;
+    }
+
+    /// <summary>Pages side by side in a rounded bar.</summary>
+    private Border Tabs(string name, IEnumerable<AppPage> pages)
+    {
+        var list = new NavList { Orientation = Orientation.Horizontal };
+        KeyboardNavigation.SetDirectionalNavigation(list, KeyboardNavigationMode.Contained);
+        AutomationProperties.SetName(list, name);
+        foreach (var page in pages)
         {
             var item = new NavItem(page);
             item.Click += (_, _) => Show(page);
             _nav[page] = item;
             list.Children.Add(item);
         }
-        var scroller = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
-        AutomationProperties.SetName(list, "BambuMaster");
-        var dock = new DockPanel { LastChildFill = true };
-        _picker.Host.Margin = new Thickness(12, 0, 12, 8);
-        DockPanel.SetDock(_picker.Host, Dock.Top);
-        DockPanel.SetDock(_footer.Host, Dock.Bottom);
-        dock.Children.Add(_picker.Host);
-        dock.Children.Add(_footer.Host);
-        dock.Children.Add(scroller);
-        return dock;
+        return HeaderPill(list, new Thickness(3));
     }
 
-    /// <summary>The page on Windows 11's content layer. No wash of the state colour behind the whole page (on a light
-    /// layer it tinted everything pink or green): the printer card carries the state, with a glow behind the printer.</summary>
-    private FrameworkElement Layer()
+    /// <summary>The rounded bar the header's parts sit in.</summary>
+    internal static Border HeaderPill(UIElement child, Thickness padding)
     {
-        _pageHost = new Border { MaxWidth = ReadingWidth, HorizontalAlignment = HorizontalAlignment.Stretch };
-        _scroller = new ScrollViewer
-        {
-            Content = new Border { Padding = new Thickness(28, 24, 28, 28), Child = _pageHost },
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false,
-        };
-        var content = new Grid { Children = { _scroller } };
-        // A group named after the page, so screen readers say where they are on the way in, and the page's buttons
-        // aren't mistaken for the sidebar's (the printer picker and an All Printers card share the printer's name).
-        var layer = new AccessibleGroup
-        {
-            CornerRadius = new CornerRadius(8, 0, 0, 0), BorderThickness = new Thickness(1, 1, 0, 0), Child = content,
-        };
-        _layer = layer;
-        layer.SetResourceReference(BackgroundProperty, WindowKeys.LayerFill);
-        layer.SetResourceReference(BorderBrushProperty, WindowKeys.LayerStroke);
-        return layer;
+        var pill = new Border { Child = child, Height = 40, CornerRadius = Metrics.Tile, Padding = padding, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        Ui.Tint(pill, null);
+        return pill;
     }
 
     // MARK: Routing
@@ -356,7 +336,7 @@ public sealed class WindowView : Border, IDisposable
 
     // MARK: Updating
 
-    /// <summary>Redraws from the store: the sidebar, the wash, the page (a new one when the route changed).</summary>
+    /// <summary>Redraws from the store: the header and the page (a new one when the route changed).</summary>
     public void Refresh()
     {
         _pending = false;
@@ -384,19 +364,16 @@ public sealed class WindowView : Border, IDisposable
             {
                 _page = make();
                 _pageRoot = _page.Build();
-                if (_page.FillsWindow) _pageRoot = new FitBox { Child = _pageRoot };
+                _pageRoot = new FitBox { Child = _pageRoot };
             }
             _pageHost.Child = _pageRoot;
-            _pageHost.MaxWidth = _page.FillsWindow ? double.PositiveInfinity : ReadingWidth;
-            _scroller.VerticalScrollBarVisibility = _page.FillsWindow ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
-            _scroller.ScrollToTop();
             AutomationProperties.SetName(_layer, Section == AppPage.Fleet && !_store.HasMultiplePrinters ? AppPage.Printer.Title() : Section.Title());
         }
-        FillSidebar();
+        FillHeader();
         _page.Refresh();
     }
 
-    private void FillSidebar()
+    private void FillHeader()
     {
         var multiple = _store.HasMultiplePrinters;
         var shown = Section == AppPage.Fleet && !multiple ? AppPage.Printer : Section;
@@ -406,21 +383,24 @@ public sealed class WindowView : Border, IDisposable
             item.Showing = page == shown;
         }
         var current = _store.Current;
-        if (multiple && current is not null)
-        {
-            _picker.Show($"{current.Id}|{current.Config.Name}|{current.ShortState}|{Dot(current)}|{ArtKey(current)}", () => new SidebarPicker(_ctx, current));
-            _footer.Hide();
-        }
-        else
-        {
-            _picker.Hide();
-            var line = FooterLine();
-            _footer.Show($"{current?.Id}|{_store.PrinterName}|{line}|{(current is null ? "" : ArtKey(current))}", () => Footer(current, line));
-        }
+        var name = current?.Config.Name ?? Loc.T("No printer");
+        var line = StateLine();
+        _printer.Show($"{current?.Id}|{name}|{line}|{multiple}|{(current is null ? "" : Dot(current))}", () => multiple && current is not null
+            ? new PrinterPicker(_ctx, current, PrinterLine(current, name, line))
+            : Ui.ReadAsOne(HeaderPill(PrinterLine(current, name, line), new Thickness(14, 0, 14, 0)), $"{name}, {line}"));
     }
 
-    private static string ArtKey(PrinterSession s) =>
-        $"{s.Status?.State}|{s.Status?.Progress / 5}|{s.IsOnline}|{s.ChamberLightOn}|{s.Status?.ActiveSpool?.Color}";
+    /// <summary>"● H2C  Printing · 57%".</summary>
+    private static StackPanel PrinterLine(PrinterSession? current, string name, string line)
+    {
+        var dot = new Ellipse { Width = 8, Height = 8, Fill = Palette.Brush(current is null ? Palette.Idle : Dot(current)), Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var title = Ui.Text(name, 13, FontWeights.SemiBold);
+        title.MaxWidth = 180;
+        var state = Ui.Text(line, 13, null, ThemeKeys.TextSecondary);
+        state.MaxWidth = 220;
+        state.Margin = new Thickness(8, 0, 0, 0);
+        return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { dot, title, state } };
+    }
 
     internal static Color Dot(PrinterSession session)
     {
@@ -429,26 +409,11 @@ public sealed class WindowView : Border, IDisposable
         return Palette.For(status);
     }
 
-    private string FooterLine()
+    private string StateLine()
     {
         if (!_store.IsConfigured) return Loc.T("Set up to begin");
         if (_store.Current is not { Status: { } s, IsOnline: true }) return _store.LinkSummary;
         return s.State.IsActive() ? $"{s.State.Title()} · {s.Progress}%" : s.State.Title();
-    }
-
-    /// <summary>The printer's name and state under the sidebar, when there is only one.</summary>
-    private FrameworkElement Footer(PrinterSession? current, string line)
-    {
-        var art = ArtImage.Element(26, 31);
-        ArtImage.Show(art, ArtImage.Scene(current?.Status, current?.Config.ModelName, current?.ChamberLightOn ?? false, dimmed: !(current?.IsOnline ?? false)));
-        var name = Ui.Text(_store.IsConfigured ? _store.PrinterName : Loc.T("No printer"), 13, FontWeights.SemiBold);
-        var detail = Ui.Text(line, 12, null, ThemeKeys.TextSecondary);
-        var grid = Ui.Columns("Auto", "*");
-        art.Margin = new Thickness(0, 0, 10, 0);
-        grid.Children.Add(Ui.At(art, 0));
-        grid.Children.Add(Ui.At(new Stack { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name, detail } }, 1));
-        grid.Margin = new Thickness(18, 12, 14, 14);
-        return Ui.ReadAsOne(grid, $"{name.Text}, {line}");
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
@@ -545,55 +510,34 @@ public sealed class WindowView : Border, IDisposable
         _live = false;
     }
 
-    /// <summary>One page in the sidebar: Windows' NavigationView item, with the accent bar when selected.</summary>
+    /// <summary>One page in the menu; the one on show carries the gradient.</summary>
     private sealed class NavItem : ChromeButton
     {
-        private readonly Border _indicator;
-
-        public const double LabelSize = 15;
-
-        /// <summary>Everything in the sidebar's width but the label: the list's margins (4 + 4), the accent bar (3), the
-        /// tile and its margins (8 + 28 + 12), the right padding (8) and some air after the longest name (16).</summary>
-        public const double Chrome = 83;
+        private readonly TextBlock _label;
 
         public NavItem(AppPage page)
         {
-            _indicator = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Hidden };
-            _indicator.SetResourceReference(BackgroundProperty, ThemeKeys.AccentFill);
-            var icon = Tile(page);
-            icon.Margin = new Thickness(8, 0, 12, 0);
-            var label = Ui.Text(page.Title(), LabelSize);
-            var grid = Ui.Columns("Auto", "Auto", "*");
-            grid.Children.Add(Ui.At(_indicator, 0));
-            grid.Children.Add(Ui.At(icon, 1));
-            grid.Children.Add(Ui.At(label, 2));
-            Content = grid;
-            Height = 38;
-            Margin = new Thickness(0, 1, 0, 1);
-            Padding = new Thickness(0, 0, 8, 0);
-            HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            _label = Ui.Text(page.Title(), 13);
+            if (page == AppPage.Settings)
+            {
+                var glyph = Icons.Glyph(page.Glyph(), 13);
+                glyph.Margin = new Thickness(0, 0, 8, 0);
+                // The gear takes the label's colour, picked or not.
+                glyph.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = _label });
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, _label } };
+            }
+            else Content = _label;
+            Height = 32;
+            CornerRadius = new CornerRadius(9);
+            Padding = new Thickness(16, 0, 16, 1);
+            Margin = new Thickness(1, 0, 1, 0);
             var shortcut = $"Ctrl+{page.Shortcut()}";
             AutomationProperties.SetName(this, page.Title());
             AutomationProperties.SetAcceleratorKey(this, shortcut);
             Ui.Tip(this, $"{page.Title()} ({shortcut})");
-            // A list item screen readers call selected when it's the page on show (NavigationView's items).
+            // A list item screen readers call selected when it's the page on show.
             Role = AutomationControlType.ListItem;
             Paint(false);
-        }
-
-        /// <summary>The page's icon, white on a rounded tile of its colour lit from above.</summary>
-        private static Border Tile(AppPage page)
-        {
-            var tint = page.Tint();
-            var fill = new LinearGradientBrush(SpoolArt.Mix(tint, Colors.White, 0.16), SpoolArt.Mix(tint, Colors.Black, 0.10), 90);
-            fill.Freeze();
-            var glyph = Icons.Glyph(page.Glyph(), 15, null, Brushes.White);
-            return new Border
-            {
-                Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Background = fill, Child = glyph,
-                BorderBrush = Palette.Brush(Color.FromArgb(0x26, 0, 0, 0)), BorderThickness = new Thickness(0.5),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
         }
 
         public bool Showing
@@ -609,47 +553,34 @@ public sealed class WindowView : Border, IDisposable
         private void Paint(bool showing)
         {
             Selected = showing;
-            _indicator.Visibility = showing ? Visibility.Visible : Visibility.Hidden;
+            _label.FontWeight = showing ? FontWeights.SemiBold : FontWeights.Normal;
+            _label.SetResourceReference(TextBlock.ForegroundProperty, showing ? ThemeKeys.TextOnAccent : ThemeKeys.TextSecondary);
             Look = showing
-                ? new ButtonLook(WindowKeys.NavSelected, WindowKeys.NavSelected, WindowKeys.NavPressed)
+                ? new ButtonLook(ThemeKeys.AccentFill, ThemeKeys.AccentFill, ThemeKeys.AccentPressed)
                 : new ButtonLook(null, WindowKeys.NavHover, WindowKeys.NavPressed);
         }
     }
 
-    /// <summary>The sidebar's pages: a list to screen readers.</summary>
+    /// <summary>A row of pages: a list to screen readers.</summary>
     private sealed class NavList : StackPanel
     {
         protected override AutomationPeer OnCreateAutomationPeer() => new GroupPeer(this, AutomationControlType.List);
     }
 }
 
-/// <summary>The printer switcher at the top of the sidebar: the drawn printer, its
-/// name and state; a click lists every printer and "Add Printer…".</summary>
-internal sealed class SidebarPicker : ChromeButton
+/// <summary>The printer switcher in the header: its name and state; a click lists every printer and "Add Printer…".</summary>
+internal sealed class PrinterPicker : ChromeButton
 {
-    public SidebarPicker(WindowContext ctx, PrinterSession current)
+    public PrinterPicker(WindowContext ctx, PrinterSession current, StackPanel line)
     {
-        var art = ArtImage.Element(26, 31);
-        ArtImage.Show(art, ArtImage.Scene(current.Status, current.Config.ModelName, current.ChamberLightOn, dimmed: !current.IsOnline));
-        art.Margin = new Thickness(0, 0, 10, 0);
-        var name = Ui.Text(current.Config.Name, 13, FontWeights.SemiBold);
-        var dot = new Ellipse { Width = 7, Height = 7, Fill = Palette.Brush(WindowView.Dot(current)), Margin = new Thickness(0, 1, 5, 0), VerticalAlignment = VerticalAlignment.Center };
-        var state = Ui.Text(current.ShortState, 12, null, ThemeKeys.TextSecondary);
-        var line = Ui.Columns("Auto", "*");
-        line.Children.Add(Ui.At(dot, 0));
-        line.Children.Add(Ui.At(state, 1));
-        var chevrons = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
-        chevrons.Children.Add(Icons.Glyph("", 8));
-        chevrons.Children.Add(Icons.Glyph("", 8));
-        var grid = Ui.Columns("Auto", "*", "Auto");
-        grid.Children.Add(Ui.At(art, 0));
-        grid.Children.Add(Ui.At(new Stack { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name, line } }, 1));
-        grid.Children.Add(Ui.At(chevrons, 2));
-        Content = grid;
+        var chevron = Icons.Glyph(Icons.ChevronDown, 10);
+        chevron.Margin = new Thickness(10, 1, 0, 0);
+        line.Children.Add(chevron);
+        Content = line;
         Look = ButtonLook.Card;
         CornerRadius = Metrics.Tile;
-        Padding = new Thickness(10, 8, 10, 8);
-        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        Height = 40;
+        Padding = new Thickness(14, 0, 14, 0);
         Expanded = false;
         AutomationProperties.SetName(this, current.Config.Name);
         AutomationProperties.SetItemStatus(this, current.ShortState);

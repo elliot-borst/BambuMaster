@@ -62,34 +62,31 @@ internal sealed class SetupPage(WindowContext ctx, DiscoveredPrinter? candidate)
     {
         if (!Ctx.Services.Offscreen) Store.SearchForPrinters();
         else Store.ReloadSlicerPrinters();
-        var page = new Stack { Spacing = 22 };
-        page.Children.Add(Adding
+        var header = Adding
             ? W.PageHeader(Loc.T("Add a Printer"), Loc.T("BambuMaster watches every printer you add; pick which one the tray icon shows on the Tray page."),
                 W.Button(Loc.T("Cancel"), () => Ctx.Show(AppPage.Printer)))
-            : Hero());
+            : Hero();
+        header.Margin = new Thickness(0, 0, 0, W.Gap);
 
         // 1  Choose your printer
-        var heading = Ui.Columns("*", "Auto", "Auto");
-        heading.Children.Add(Ui.At(Ui.SectionLabel(Loc.T("1  Choose your printer"), null), 0));
         _searching = new Spinner(14, Ctx.Animate) { Margin = new Thickness(0, 0, 10, 0) };
-        heading.Children.Add(Ui.At(_searching, 1));
-        heading.Children.Add(Ui.At(W.Button(Loc.T("Search Again"), () =>
+        var search = new StackPanel { Orientation = Orientation.Horizontal, Children = { _searching, W.Button(Loc.T("Search Again"), () =>
         {
             Firewall.Forget();
             Store.SearchForPrinters();
-        }, small: true), 2));
-        var choose = new Stack { Spacing = 10, Children = { heading, _notice.Host, _addAll.Host, _list.Host, Manual() } };
-        page.Children.Add(choose);
+        }, small: true) } };
+        var choose = W.Group(Loc.T("1  Choose your printer"), Icons.Printer,
+            new Stack { Spacing = 10, Children = { _notice.Host, _addAll.Host, _list.Host, Manual() } }, trailing: search);
 
         // 2  Access code
         _entryCard = CodeEntry();
-        page.Children.Add(new Stack { Spacing = 10, Children = { Ui.SectionLabel(Loc.T("2  Access code"), null), _code.Host } });
+        var entry = new Stack { Spacing = 14, Children = { _code.Host } };
 
         if (!Adding)
         {
             var signIn = W.Switch(Loc.T("Open at sign-in"), _openAtSignIn, on => _openAtSignIn = on);
             var note = W.Note(Loc.T("At sign-in BambuMaster starts in the notification area only. Open it from the Start menu or the tray icon to see this window."));
-            page.Children.Add(W.Card(new Stack { Spacing = 4, Children = { signIn, note } }, 14));
+            entry.Children.Add(W.Card(new Stack { Spacing = 4, Children = { signIn, note } }, 14));
         }
 
         // Connect, and why it can't yet.
@@ -107,10 +104,10 @@ internal sealed class SetupPage(WindowContext ctx, DiscoveredPrinter? candidate)
         _status.Host.Margin = new Thickness(14, 0, 0, 0);
         _status.Host.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(Ui.At(_status.Host, 1));
-        page.Children.Add(row);
+        entry.Children.Add(row);
 
         if (candidate is not null) Pick(candidate);
-        return page;
+        return W.Rows((header, GridLength.Auto), (W.Side((choose, 1.2), (W.Group(Loc.T("2  Access code"), Icons.Lock, entry), 1)), W.Star));
     }
 
     public override void Dispose() => _disposed = true;
@@ -191,7 +188,7 @@ internal sealed class SetupPage(WindowContext ctx, DiscoveredPrinter? candidate)
 
     // MARK: Parts
 
-    private FrameworkElement Hero()
+    private Grid Hero()
     {
         var art = ArtImage.Element(150, 180);
         ArtImage.Show(art, ArtImage.Scene(DemoDriver.Sample(), "P2S", lightOn: true, dimmed: false));
@@ -630,7 +627,7 @@ internal sealed class SetupPage(WindowContext ctx, DiscoveredPrinter? candidate)
         {
             return NewPrinters().Count == 0 && SlicerOnlyPrinters().Count == 0
                 ? Loc.T("BambuMaster hasn't found your printer yet. Type its IP address under “Enter address manually”.")
-                : Loc.T("Choose your printer above, or enter its address manually.");
+                : Loc.T("Choose your printer, or enter its address manually.");
         }
         return Code.Length < 4 ? Loc.T("Enter the printer's access code.") : null;
     }

@@ -82,7 +82,7 @@ public class ChromeButton : Button
         set { _look = value; Refresh(); }
     }
 
-    /// <summary>What screen readers call it: a button, or one of a set (a sidebar page is a list item, a printer in
+    /// <summary>What screen readers call it: a button, or one of a set (a page's tab is a list item, a printer in
     /// setup a radio button, a menu's entry a menu item).</summary>
     public AutomationControlType Role { get; set; } = AutomationControlType.Button;
 

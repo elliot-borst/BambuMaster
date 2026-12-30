@@ -24,13 +24,9 @@ internal sealed class TrayPage(WindowContext ctx) : Page(ctx)
 {
     private const string Group = "trayStyle";
     private TrayPreview _preview = null!;
-    private Grid _layout = null!;
-    private FrameworkElement _settings = null!;
     private Border _previewHost = null!;
-    private FrameworkElement _previewBlock = null!;
     private readonly Region _printerPick = new();
     private ToggleSwitch _chamber = null!;
-    private bool _wide = true;
 
     private PrinterSession? TrayPrinter => Store.MenuBarSession ?? Store.Current;
 
@@ -39,59 +35,18 @@ internal sealed class TrayPage(WindowContext ctx) : Page(ctx)
     public override FrameworkElement Build()
     {
         _preview = new TrayPreview(Ctx, TrayPrinter);
-        var caption = Ui.Paragraph(Loc.T("Sample print. Changes show here as you make them."), WRamp.Note);
-        caption.HorizontalAlignment = HorizontalAlignment.Center;
-        caption.TextAlignment = TextAlignment.Center;
-        _previewHost = new Border { Child = _preview };
-        _previewBlock = new Stack { Spacing = 10, Width = TrayPreview.PreviewWidth, HorizontalAlignment = HorizontalAlignment.Center, Children = { _previewHost, caption } };
-        _settings = Settings();
-        _layout = new Grid();
-        _layout.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
-        Arrange(800);
-        return new Stack
-        {
-            Spacing = 22,
-            Children =
-            {
-                W.PageHeader(Loc.T("Tray", "Sidebar page: the tray icon and its panel"),
-                    Loc.T("What the tray icon shows while you print, and what you see when you click it.")),
-                _layout,
-            },
-        };
+        _previewHost = new Border { Child = _preview, Width = TrayPreview.PreviewWidth };
+        // Beside the settings, so each change shows next to the switch that made it.
+        var preview = W.Group(Loc.T("Preview"), Icons.OpenWindow, new Remainder { Child = _previewHost, Shrinks = true },
+            Loc.T("Sample print. Changes show here as you make them."));
+        var (tray, panel) = Settings();
+        return W.Side((tray, 1), (panel, 1), (preview, 1.1));
     }
 
-    /// <summary>Side by side when there's room, so each change shows next to the switch that made it; else the
-    /// preview on top.</summary>
-    private void Arrange(double width)
+    private (FrameworkElement Tray, FrameworkElement Panel) Settings()
     {
-        var wide = width >= TrayPreview.PreviewWidth + 16 + 260;
-        if (wide == _wide && _layout.Children.Count > 0) return;
-        _wide = wide;
-        _layout.Children.Clear();
-        _layout.ColumnDefinitions.Clear();
-        _layout.RowDefinitions.Clear();
-        if (wide)
-        {
-            _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 260 });
-            _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-            _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _layout.Children.Add(Ui.At(_settings, 0));
-            _previewBlock.VerticalAlignment = VerticalAlignment.Top;
-            _layout.Children.Add(Ui.At(_previewBlock, 2));
-        }
-        else
-        {
-            _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
-            _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _layout.Children.Add(Ui.At(_previewBlock, 0, 0));
-            _layout.Children.Add(Ui.At(_settings, 0, 2));
-        }
-    }
-
-    private FrameworkElement Settings()
-    {
-        var tray = W.Group(Loc.T("Tray icon"), AppPage.Tray.Glyph(), out var trayBody);
+        var tray = W.Group(Loc.T("Tray icon"), AppPage.Tray.Glyph(), out var trayBody,
+            Loc.T("What the tray icon shows while you print, and what you see when you click it."));
         trayBody.Children.Add(_printerPick.Host);
         // The "While printing, show" has no place on Windows: nothing can sit beside a tray icon, and the
         // tooltip always gives the whole line. The percentage in the icon is the Windows option.
@@ -131,7 +86,7 @@ internal sealed class TrayPage(WindowContext ctx) : Page(ctx)
         }));
         panelBody.Children.Add(W.Note(Loc.T("Show pause, resume, stop and print speed controls in the tray panel and the main window, and print actions in the tray icon's menu.")));
 
-        return new Stack { Spacing = 22, Children = { tray, panel } };
+        return (tray, panel);
     }
 
     public override void Refresh()

@@ -3,75 +3,128 @@ using System.Windows.Media;
 
 namespace BambuMaster.Theme;
 
-/// <summary>Resource keys only the main window uses, on top of <see cref="ThemeKeys"/>: Windows 11's window surfaces
-/// (Mica fallback, the content layer, the navigation pane) and its input controls (text box, toggle switch, radio).</summary>
+/// <summary>Resource keys only the main window uses, on top of <see cref="ThemeKeys"/>: its background, title bar, and the
+/// surfaces and controls of the cards.</summary>
 public static class WindowKeys
 {
-    /// <summary>The window without Mica (Windows 10, high contrast, snapshots): SolidBackgroundFillColorBase.</summary>
     public const string WindowBackground = "Bb.Window.Background";
-    /// <summary>The page area, a layer over the backdrop with a rounded top-left corner (LayerFillColorDefault).</summary>
-    public const string LayerFill = "Bb.Layer.Fill";
-    public const string LayerStroke = "Bb.Layer.Stroke";
-    /// <summary>Navigation items: hover, selected, pressed (Fluent subtle fills).</summary>
+    public const string TitleBar = "Bb.Window.TitleBar";
+    /// <summary>Rows, tiles and panels inside a card.</summary>
+    public const string InsetFill = "Bb.Inset.Fill";
+    /// <summary>The square behind a card's icon.</summary>
+    public const string IconTile = "Bb.IconTile.Fill";
+    /// <summary>Tabs of the menu that aren't picked: hover and pressed.</summary>
     public const string NavHover = "Bb.Nav.Hover";
-    public const string NavSelected = "Bb.Nav.Selected";
     public const string NavPressed = "Bb.Nav.Pressed";
-    /// <summary>Text boxes: rest and focused fill, the bottom line at rest (ControlStrongStroke).</summary>
+    /// <summary>The caption's close button on hover.</summary>
+    public const string CloseHover = "Bb.Caption.Close";
+    /// <summary>Text boxes: rest and focused fill, the bottom line at rest.</summary>
     public const string FieldFill = "Bb.Field.Fill";
     public const string FieldFocused = "Bb.Field.Focused";
     public const string StrongStroke = "Bb.Stroke.Strong";
-    /// <summary>A switch or radio that is off (ControlAltFillColorSecondary).</summary>
+    /// <summary>A radio or a set of toggles that is off.</summary>
     public const string OffFill = "Bb.Off.Fill";
+    /// <summary>A switch that is off, its edge, and the knob.</summary>
+    public const string SwitchOff = "Bb.Switch.Off";
+    public const string SwitchStroke = "Bb.Switch.Stroke";
+    public const string SwitchKnob = "Bb.Switch.Knob";
 }
 
-/// <summary>The window's dictionary: the panel's (<see cref="ThemeResources.Create"/>) plus <see cref="WindowKeys"/>.</summary>
+/// <summary>The window's dictionary: the panel's (<see cref="ThemeResources.Create"/>) with the window's own surfaces over it
+/// (DESIGN.md lists the colours) plus <see cref="WindowKeys"/>. High contrast keeps the system's colours.</summary>
 public static class WindowTheme
 {
+    /// <summary>For the inside of a card: anything drawn as a card there sits in it, a shade darker.</summary>
+    public static ResourceDictionary Nested { get; private set; } = [];
+
+    /// <summary>The app's gradient, left to right.</summary>
+    private static readonly Color GradientStart = Palette.Rgb(0x22D3EE), GradientEnd = Palette.Rgb(0xA855F7);
+
+    /// <summary>One theme's surfaces, as <c>0xRRGGBB</c>.</summary>
+    private sealed record Surfaces(uint Background, uint Card, uint Raised, uint Line, uint StrongLine, uint Text, uint Dim, uint Faint, uint Inset);
+
+    private static readonly Surfaces Dark = new(0x0B0E16, 0x141A2B, 0x171D33, 0x232A45, 0x323C5E, 0xE6ECFB, 0x94A0C2, 0x7682A8, 0x0F1322);
+    private static readonly Surfaces Light = new(0xE9EDF7, 0xFFFFFF, 0xF1F4FC, 0xD6DDEE, 0xB9C3DC, 0x141A2B, 0x4A5573, 0x5F6A8A, 0xF4F6FC);
+
     public static ResourceDictionary Create(ThemeVariant variant)
     {
         var d = ThemeResources.Create(variant);
-        void Put(string key, Color color) => d[key] = Palette.Brush(color);
-        static Color C(uint argb) => Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
-        switch (variant)
+        if (variant == ThemeVariant.HighContrast) HighContrast(d);
+        else Fill(d, variant == ThemeVariant.Dark ? Dark : Light, variant == ThemeVariant.Dark);
+        Nested = new ResourceDictionary
         {
-            case ThemeVariant.Light:
-                Put(WindowKeys.WindowBackground, C(0xFFF3F3F3));
-                Put(WindowKeys.LayerFill, C(0x80FFFFFF));
-                Put(WindowKeys.LayerStroke, C(0x0F000000));
-                Put(WindowKeys.NavHover, C(0x09000000));
-                Put(WindowKeys.NavSelected, C(0x0F000000));
-                Put(WindowKeys.NavPressed, C(0x06000000));
-                Put(WindowKeys.FieldFill, C(0xB3FFFFFF));
-                Put(WindowKeys.FieldFocused, C(0xFFFFFFFF));
-                Put(WindowKeys.StrongStroke, C(0x72000000));
-                Put(WindowKeys.OffFill, C(0x06000000));
-                break;
-            case ThemeVariant.Dark:
-                Put(WindowKeys.WindowBackground, C(0xFF202020));
-                Put(WindowKeys.LayerFill, C(0x4C3A3A3A));
-                Put(WindowKeys.LayerStroke, C(0x19000000));
-                Put(WindowKeys.NavHover, C(0x0FFFFFFF));
-                Put(WindowKeys.NavSelected, C(0x15FFFFFF));
-                Put(WindowKeys.NavPressed, C(0x0AFFFFFF));
-                Put(WindowKeys.FieldFill, C(0x0FFFFFFF));
-                Put(WindowKeys.FieldFocused, C(0xB31E1E1E));
-                Put(WindowKeys.StrongStroke, C(0x8BFFFFFF));
-                Put(WindowKeys.OffFill, C(0x19000000));
-                break;
-            default:
-                Put(WindowKeys.WindowBackground, SystemColors.WindowColor);
-                Put(WindowKeys.LayerFill, SystemColors.WindowColor);
-                Put(WindowKeys.LayerStroke, SystemColors.WindowTextColor);
-                Put(WindowKeys.NavHover, SystemColors.WindowColor);
-                // The accent indicator marks the selection; a highlight fill would need highlight-coloured text.
-                Put(WindowKeys.NavSelected, SystemColors.WindowColor);
-                Put(WindowKeys.NavPressed, SystemColors.WindowColor);
-                Put(WindowKeys.FieldFill, SystemColors.WindowColor);
-                Put(WindowKeys.FieldFocused, SystemColors.WindowColor);
-                Put(WindowKeys.StrongStroke, SystemColors.WindowTextColor);
-                Put(WindowKeys.OffFill, SystemColors.WindowColor);
-                break;
-        }
+            [ThemeKeys.CardFill] = d[WindowKeys.InsetFill], [ThemeKeys.CardStroke] = d[ThemeKeys.CardStroke],
+        };
         return d;
+    }
+
+    private static void Fill(ResourceDictionary d, Surfaces s, bool dark)
+    {
+        void Put(string key, uint color) => d[key] = Palette.Brush(Palette.Rgb(color));
+        var accent = AppTheme.Accent.Fill(dark);
+        uint Accented(double amount) => Core.App.Appearance.Mix(s.Raised, accent, amount);
+
+        var background = new LinearGradientBrush(Palette.Rgb(Core.App.Appearance.Mix(s.Background, s.Card, 0.45)),
+            Palette.Rgb(Core.App.Appearance.Mix(s.Background, 0x000000, dark ? 0.15 : 0.03)), 90);
+        background.Freeze();
+        d[WindowKeys.WindowBackground] = background;
+        Put(WindowKeys.TitleBar, Core.App.Appearance.Mix(s.Background, dark ? 0x000000u : 0xFFFFFFu, 0.3));
+        Put(WindowKeys.InsetFill, s.Inset);
+        Put(WindowKeys.IconTile, Accented(0.08));
+        Put(WindowKeys.NavHover, Accented(0.13));
+        Put(WindowKeys.NavPressed, Accented(0.06));
+        Put(WindowKeys.CloseHover, 0xC42B1C);
+
+        Put(ThemeKeys.TextPrimary, s.Text);
+        Put(ThemeKeys.TextSecondary, s.Dim);
+        Put(ThemeKeys.TextTertiary, s.Faint);
+        Put(ThemeKeys.TextLink, accent);
+        Put(ThemeKeys.PanelBackground, s.Card);
+        Put(ThemeKeys.CardFill, s.Card);
+        Put(ThemeKeys.CardStroke, s.Line);
+        Put(ThemeKeys.SubtleHover, Accented(0.13));
+        Put(ThemeKeys.SubtlePressed, Accented(0.06));
+        Put(ThemeKeys.ControlFill, s.Raised);
+        Put(ThemeKeys.ControlHover, Accented(0.13));
+        Put(ThemeKeys.ControlPressed, Accented(0.06));
+        Put(ThemeKeys.ControlStroke, s.StrongLine);
+        Put(ThemeKeys.Track, s.Line);
+        Put(ThemeKeys.Divider, s.Line);
+        Put(ThemeKeys.FlyoutFill, s.Raised);
+        Put(ThemeKeys.FlyoutStroke, s.StrongLine);
+
+        Put(ThemeKeys.TextOnAccent, 0x0A1228);
+        d[ThemeKeys.AccentFill] = Gradient(0);
+        d[ThemeKeys.AccentHover] = Gradient(0.14);
+        d[ThemeKeys.AccentPressed] = Gradient(0.28);
+
+        Put(WindowKeys.FieldFill, s.Inset);
+        Put(WindowKeys.FieldFocused, s.Inset);
+        Put(WindowKeys.StrongStroke, s.Faint);
+        Put(WindowKeys.OffFill, s.Inset);
+        Put(WindowKeys.SwitchOff, s.StrongLine);
+        d[WindowKeys.SwitchStroke] = Brushes.Transparent;
+        Put(WindowKeys.SwitchKnob, dark ? s.Text : 0xFFFFFFu);
+    }
+
+    /// <summary>Lighter by <paramref name="lift"/>: the text on it is dark, so it only gets easier to read.</summary>
+    private static LinearGradientBrush Gradient(double lift)
+    {
+        var brush = new LinearGradientBrush(SpoolArt.Mix(GradientStart, Colors.White, lift), SpoolArt.Mix(GradientEnd, Colors.White, lift), 0);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static void HighContrast(ResourceDictionary d)
+    {
+        void Put(string key, Color color) => d[key] = Palette.Brush(color);
+        foreach (var key in new[]
+        {
+            WindowKeys.WindowBackground, WindowKeys.TitleBar, WindowKeys.InsetFill, WindowKeys.IconTile, WindowKeys.NavHover, WindowKeys.NavPressed,
+            WindowKeys.CloseHover, WindowKeys.FieldFill, WindowKeys.FieldFocused, WindowKeys.OffFill, WindowKeys.SwitchOff,
+        }) Put(key, SystemColors.WindowColor);
+        Put(WindowKeys.StrongStroke, SystemColors.WindowTextColor);
+        Put(WindowKeys.SwitchStroke, SystemColors.WindowTextColor);
+        Put(WindowKeys.SwitchKnob, SystemColors.WindowTextColor);
     }
 }

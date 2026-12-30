@@ -26,8 +26,6 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
         return root;
     }
 
-    public override bool FillsWindow => true;
-
     private static Grid Rows(params GridLength[] heights)
     {
         var grid = new Grid();
