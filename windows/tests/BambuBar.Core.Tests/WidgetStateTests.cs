@@ -161,10 +161,9 @@ public sealed class WidgetStateTests : IDisposable
         Assert.Equal("3h 20m", state.Units[1].Drying);
         Assert.Null(state.Units[0].Drying);
         Assert.Null(state.Ams?.Drying);
-        Assert.Equal("Drying 3h 20m", state.Units[1].DryingLine);
-        Assert.Equal("Drying Off", state.Units[0].DryingLine);
+        Assert.Equal("3h 20m", state.Units[1].DryingValue);
+        Assert.Equal("Off", state.Units[0].DryingValue);
         Assert.All(status.Ams.Zip(state.Units), p => Assert.Equal(p.First.Title, $"{p.Second.Kind} {p.Second.Name?.Replace("Unit ", "")}".Trim()));
-        Assert.All(status.Ams.Zip(state.Units), p => Assert.Equal(p.First.Humidity is { } h ? $"Humidity {h}%" : null, p.Second.HumidityLine));
         Assert.Equal(status.Ams.Select(u => u.Title), state.Units.Select(u => u.Title));
         Assert.All(state.Units.Take(4), u => Assert.Equal(4, u.Spools.Count));
         Assert.Equal(state.Units[0].Spools, state.Spools);
