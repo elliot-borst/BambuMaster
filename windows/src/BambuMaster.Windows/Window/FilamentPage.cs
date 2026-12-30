@@ -14,12 +14,13 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
 {
     private TextBlock _subtitle = null!;
     private readonly Region _body = new();
+    private readonly Region _external = new();
 
     public override FrameworkElement Build()
     {
         _subtitle = W.Subtitle("");
         var root = Rows(GridLength.Auto, new GridLength(1, GridUnitType.Star));
-        root.Children.Add(Ui.At(W.PageHeader(Ui.Text(Loc.T("Filament"), WRamp.PageTitle, FontWeights.SemiBold, display: true), _subtitle, null), 0, 0));
+        root.Children.Add(Ui.At(W.PageHeader(Ui.Text(Loc.T("Filament"), WRamp.PageTitle, FontWeights.SemiBold, display: true), _subtitle, _external.Host), 0, 0));
         _body.Host.Margin = new Thickness(0, 16, 0, 0);
         root.Children.Add(Ui.At(_body.Host, 0, 1));
         return root;
@@ -42,6 +43,7 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
         if (session is null || s is null || !session.IsOnline)
         {
             var configured = Store.IsConfigured;
+            _external.Hide();
             _body.Show($"empty|{configured}", () => W.Empty("",
                 configured ? Loc.T("Printer offline") : Loc.T("No printer set up"),
                 configured ? Loc.T("Filament appears once BambuMaster is connected.") : Loc.T("Set up your printer on the Printer page.")));
@@ -51,7 +53,9 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
         var ams = PrinterConfig.Ordered(s.Ams, session.Config.AmsOrder);
         var key = session.Id + "|" + string.Join("#", ams.Select(u => $"{u.Id}{u.Kind}{u.Humidity}{u.HumidityLevel}{u.Temperature:0}{u.DryingMinutesLeft}|"
             + string.Join(",", u.Spools.Select(SpoolKey)))) + $"|{(s.ExternalSpool is { } e ? SpoolKey(e) : "")}|{activeId}|{Loc.Language}";
-        _body.Show(key, () => Units(ams, s.ExternalSpool, activeId));
+        // Beside the title when there are AMS units, so it doesn't take a row from them; on its own it's the page.
+        _external.Show(key, () => ams.Count > 0 && s.ExternalSpool is { } ext ? External(ext, ext.Id == activeId) : null);
+        _body.Show(key, () => Units(ams, ams.Count > 0 ? null : s.ExternalSpool, activeId));
     }
 
     private static string SpoolKey(Spool s) => $"{s.Id}:{s.Color}:{string.Join('-', s.Colors)}:{s.Remain}:{s.Material}:{s.Name}:{s.IsLoaded}:{s.Weight}:{s.Brand}";
@@ -68,6 +72,23 @@ internal sealed class FilamentPage(WindowContext ctx) : Page(ctx)
         if (grams.Count > 0 && active is null) return count + " · " + Loc.F("%@ of filament on hand", Format.Grams(grams.Sum()));
         if (active is not null) return count + " · " + Loc.F("printing with %@ %@", active.SlotName, active.DisplayName);
         return count;
+    }
+
+    /// <summary>The external holder in one line: the spool, its colour and type, or that it's empty.</summary>
+    private FrameworkElement External(Spool spool, bool active)
+    {
+        var title = Ui.Text(Loc.T("External spool"), WRamp.Body, FontWeights.SemiBold, ThemeKeys.TextSecondary);
+        var name = Ui.Text(spool.IsLoaded ? spool.ColorName ?? spool.DisplayName : Loc.T("Empty slot"), WRamp.Body, FontWeights.SemiBold,
+            spool.IsLoaded ? ThemeKeys.TextPrimary : ThemeKeys.TextSecondary);
+        if (active) name.Foreground = Ctx.Ink(Palette.Accent);
+        var row = new Stack { Orientation = Orientation.Horizontal, Spacing = 10, Children = { title, new SpoolSwatch(spool, 24), name } };
+        if (spool.IsLoaded) row.Children.Add(Ui.Text(Detail(spool), WRamp.Body, null, ThemeKeys.TextSecondary));
+        var card = new AccessibleCard { Child = row, CornerRadius = Metrics.Card, Padding = new Thickness(14, 8, 14, 8), BorderThickness = new Thickness(1) };
+        Ui.Tint(card, null);
+        var help = Help(spool);
+        Ui.Tip(card, help);
+        AutomationProperties.SetName(card, help.Replace('\n', ','));
+        return card;
     }
 
     private const double UnitGap = 28, SlotGap = 12;

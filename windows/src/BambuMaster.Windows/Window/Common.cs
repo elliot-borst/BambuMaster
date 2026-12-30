@@ -147,7 +147,7 @@ internal abstract class Page(WindowContext ctx) : IDisposable
 internal sealed class FitBox : Decorator
 {
     /// <summary>The narrowest a page is laid out; below it, it shrinks.</summary>
-    private const double DesignWidth = 1240;
+    private const double DesignWidth = 1500;
 
     private double _scale = 1;
 
