@@ -845,8 +845,8 @@ public sealed class PrinterStore : Observable, IDisposable
         TimeToast(toast);
     }
 
-    /// <summary>The pointer or the focus is on the toast (true) or has left it (false): it stays while held and gets
-    /// its full time again once let go.</summary>
+    /// <summary>The pointer is on the toast (true) or has left it (false): it stays while held and gets its full time
+    /// again once let go.</summary>
     public void HoldToast(bool held)
     {
         _toastHeld = held;
@@ -866,8 +866,11 @@ public sealed class PrinterStore : Observable, IDisposable
         _toastTimer?.Dispose();
         _toastTimer = null;
         if (toast.IsError || _toastHeld) return;
-        _toastTimer = new Timer(_ => _context.Post(_ => { if (Toast == toast) Toast = null; }, null), null,
-            _services.ToastTime ?? ToastTime, Timeout.InfiniteTimeSpan);
+        // A callback already queued when the timer was replaced (held, let go, a new message) must not clear it.
+        Timer? timer = null;
+        timer = new Timer(_ => _context.Post(_ => { if (_toastTimer == timer && Toast == toast) Toast = null; }, null));
+        _toastTimer = timer;
+        timer.Change(_services.ToastTime ?? ToastTime, Timeout.InfiniteTimeSpan);
     }
 
     // MARK: Recent prints and notifications

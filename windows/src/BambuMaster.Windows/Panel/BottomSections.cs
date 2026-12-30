@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using BambuMaster.Core;
@@ -10,7 +11,7 @@ using BambuMaster.Theme;
 namespace BambuMaster.TrayPanel;
 
 /// <summary>A short message after a command, sliding in above the footer. "Pausing…" is a toast: it leaves after
-/// five seconds, but not while the pointer or the focus is on it. An error ("The printer refused…") is a note in the
+/// five seconds, but not while the pointer is on it (it has no action, so nothing in it takes the focus). An error ("The printer refused…") is a note in the
 /// problem colour that stays until it's closed or the next command, read out at once (DesignMaster: never a toast
 /// for an error).</summary>
 internal sealed class ToastSection : PanelSection
@@ -30,7 +31,12 @@ internal sealed class ToastSection : PanelSection
         var close = Loc.T("Close");
         AutomationProperties.SetName(_close, close);
         Ui.Tip(_close, close);
-        _close.Click += (_, _) => Store.CloseToast();
+        _close.Click += (_, _) =>
+        {
+            // The note collapses under the focus: hand it on to the footer first.
+            if (_close.IsKeyboardFocused) _close.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            Store.CloseToast();
+        };
         var grid = Ui.Columns("Auto", "*", "Auto");
         grid.Children.Add(Ui.At(_icon, 0));
         grid.Children.Add(Ui.At(_message, 1));
@@ -38,15 +44,12 @@ internal sealed class ToastSection : PanelSection
         _group = Ui.Group(grid, "");
         _root = new Border { Child = _group, CornerRadius = Metrics.Tile, Padding = new Thickness(10), BorderThickness = new Thickness(1), RenderTransform = _slide };
         Ui.Tint(_root, null);
-        // Held while the pointer or the focus is on it; the store starts its time again once both have left.
-        _root.MouseEnter += (_, _) => Hold();
-        _root.MouseLeave += (_, _) => Hold();
-        _root.IsKeyboardFocusWithinChanged += (_, _) => Hold();
+        // Held while the pointer is on it; the store starts its time again once it leaves.
+        _root.MouseEnter += (_, _) => Store.HoldToast(true);
+        _root.MouseLeave += (_, _) => Store.HoldToast(false);
     }
 
     public override FrameworkElement Root => _root;
-
-    private void Hold() => Store.HoldToast(_root.IsMouseOver || _root.IsKeyboardFocusWithin);
 
     protected override void Fill()
     {
@@ -61,7 +64,7 @@ internal sealed class ToastSection : PanelSection
         // Errors are heard at once, toasts when the reader is idle.
         AutomationProperties.SetLiveSetting(_group, error ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
         Announce.Changed(_group);
-        if (_root.IsMouseOver || _root.IsKeyboardFocusWithin) Hold();
+        if (_root.IsMouseOver) Store.HoldToast(true);
         if (!Ctx.Animate) return;
         _root.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Metrics.Fast));
         _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, Metrics.Fast)
