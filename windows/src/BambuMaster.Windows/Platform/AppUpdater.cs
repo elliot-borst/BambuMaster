@@ -170,8 +170,8 @@ public sealed class AppUpdater : IDisposable
             using (var response = await _download.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead))
             {
                 response.EnsureSuccessStatusCode();
-                await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await response.Content.CopyToAsync(file);
+                await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                await response.Content.CopyToAsync(output);
             }
             // From here until the setup has started, nobody else may change the file.
             held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -186,8 +186,8 @@ public sealed class AppUpdater : IDisposable
         }
 
         // WinVerifyTrust can wait on the network (revocation): off the UI thread.
-        var file = path;
-        var (ok, reason, definite) = await Task.Run(() => (Verify(file, release.Version, running, out var why, out var bad), why, bad));
+        var setup = path;
+        var (ok, reason, definite) = await Task.Run(() => (Verify(setup, release.Version, running, out var why, out var bad), why, bad));
         if (_disposed)
         {
             held.Dispose();
