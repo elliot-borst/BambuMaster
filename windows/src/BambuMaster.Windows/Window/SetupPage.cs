@@ -327,7 +327,7 @@ internal sealed class SetupPage(WindowContext ctx, DiscoveredPrinter? candidate)
             icon.Margin = new Thickness(0, 0, 5, 0);
             row.Children.Add(icon);
         }
-        var label = Ui.Text(text, 11, FontWeights.SemiBold);
+        var label = Ui.Text(text, 12, FontWeights.SemiBold);
         label.Foreground = brush;
         row.Children.Add(label);
         var chip = new Border
