@@ -63,6 +63,9 @@ public sealed class WindowServices
     /// <summary>Quits and starts again (a new language).</summary>
     public Action? Restart { get; init; }
 
+    /// <summary>The updater (Settings → Updates); null in demo, developer and snapshot runs.</summary>
+    public Platform.AppUpdater? Updates { get; init; }
+
     /// <summary>A tray setting changed (the percentage in the icon): the tray icon redraws.</summary>
     public Action? TrayChanged { get; init; }
 

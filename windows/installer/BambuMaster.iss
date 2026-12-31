@@ -189,7 +189,8 @@ begin
   Result := '';
 end;
 
-{ The app's own updater quits before the installer gets this far and passes /RELAUNCH=1 so it comes back. }
+{ The app's own updater (AppUpdater.cs) quits before the installer gets this far and passes /RELAUNCH=1 so it comes
+  back, and /BACKGROUND=1 so it comes back in the tray, as it was. }
 function RelaunchAfterSilentInstall: Boolean;
 begin
   Result := WizardSilent and (WasRunning or (ExpandConstant('{param:RELAUNCH|0}') = '1'));
@@ -197,7 +198,7 @@ end;
 
 function RelaunchParameters(Param: String): String;
 begin
-  if WasInTray then Result := '--background' else Result := '';
+  if WasInTray or (ExpandConstant('{param:BACKGROUND|0}') = '1') then Result := '--background' else Result := '';
 end;
 
 { Our Rainmeter registers .rmskin for this user when nothing else has (it runs with its settings outside its own
