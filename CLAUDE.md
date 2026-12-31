@@ -31,6 +31,12 @@ There is no .NET on claudecode, so push the branch and build over `ssh astralhor
     <installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART    # from the desktop session (below): it restarts the app
 
 - Signing needs SimplySign Desktop logged in on the PC (the owner's phone code); then it works over SSH too.
+- **Releases (#44):** publish the signed installer as GitHub release `v<N>`, with exactly the name the build gave it:
+  `gh release create v<N> build\installer\BambuMaster-<N>-windows-x64.exe --title "BambuMaster <N>" --notes "…"`.
+  Installed copies (`%LOCALAPPDATA%\Programs\BambuMaster`) check `releases/latest` a minute after they start and every
+  hour, download that setup, run it only if the owner's certificate signed it and its version info says it is release
+  N (`Platform/Signing.cs`, `Core/Updating/InstallerVersion.cs`), and install once the window and tray panel are
+  closed. The log is `%LOCALAPPDATA%\BambuMaster\Logs\updates.log`. Never publish an unsigned build.
 - The .NET 10 SDK is in `%USERPROFILE%\.dotnet` only; the PATH one is 9.
 - FFmpeg's DLLs sit in `build\ffmpeg\win-x64` on the PC, with a copy in `mindforge:~/bambumaster-ffmpeg/out`. Rebuild with
   `windows/ffmpeg/build.sh` on MindForge (40 s) only when `windows/ffmpeg/` changes.

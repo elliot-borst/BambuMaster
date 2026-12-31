@@ -33,6 +33,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private PanelWindow? _panel;
     private WidgetHost? _widgets;
+    private AppUpdater? _updater;
     private INotifier _notifier = new NullNotifier();
     private MainWindow? _window;
     private string[] _arguments = [];
@@ -120,6 +121,13 @@ public partial class App : Application
         _store.SaveFailed += failure => Dispatcher.BeginInvoke(() => SaveFailed(failure));
         CrashLog.KeptRunning = KeptRunning;
         _store.Start();
+
+        // Updates from the public releases (#44): not in demo and developer runs.
+        if (!ephemeral)
+        {
+            _updater = new AppUpdater(() => _window is not null || _panel?.IsVisible == true, Quit);
+            _updater.Start();
+        }
 
         _tray = new TrayIcon(_store) { ShowPercent = _settings.Get(WindowSettings.TrayShowsPercent, false) };
         _tray.OpenWindow += () => ShowWindow();
@@ -285,6 +293,7 @@ public partial class App : Application
                 TestNotification = () => _notifier.Post(Loc.T("Notifications are on"),
                     Loc.T("This is how BambuMaster tells you a print finished, failed or needs you."), "bambumaster-test"),
                 Restart = Restart,
+                Updates = _updater,
                 TrayChanged = () => { if (_tray is not null && _settings is not null) _tray.ShowPercent = _settings.Get(WindowSettings.TrayShowsPercent, false); },
             });
             // Closed, it's let go and built again on the next open, so a hidden window doesn't follow every report.
@@ -350,6 +359,7 @@ public partial class App : Application
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         ShutdownSequence.Release(_store?.Sessions.Select(s => s.Camera) ?? [], CloseViews, Renderer3D.ReleaseIfIdle,
             StopPrinterServices, () => _tray?.Dispose(), () => _widgets?.Dispose(), CrashLog.Step);
+        CrashLog.Step("updater", () => _updater?.Dispose());
         CrashLog.Step("single instance", () => _instance?.Dispose());
         _instance = null;
     }
