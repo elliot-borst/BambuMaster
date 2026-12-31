@@ -95,7 +95,7 @@ public partial class App : Application
             // Written on a worker only while at least one desktop widget exists: skips PNG composition when unused.
             Widgets = _widgets is null ? null : new QueuedWidgetSink(_widgets.State, () => _widgets.HasWidgets),
             StartDiscoveryInBackground = true,
-            Confirmer = new StopConfirmer(() => _panel),
+            Confirmer = new StopConfirmer(() => _panel, () => _window),
             Notifier = notifier,
             Arguments = args,
         });

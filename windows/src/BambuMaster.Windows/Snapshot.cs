@@ -113,7 +113,7 @@ public static class Snapshot
     /// setup on one of them; <c>Widgets</c> gives the page a widget host in a temporary folder with two placed widgets;
     /// <c>Activity</c> logs what a demo doesn't on its own (commands and the camera, with each outcome's badge).</summary>
     private sealed record WindowScene(string Name, string[] Args, AppPage Page, bool AddPrinter = false, bool Slicer = false,
-        string? Candidate = null, bool Widgets = false, bool Activity = false, bool FourAms = false);
+        string? Candidate = null, bool Widgets = false, bool Activity = false, bool FourAms = false, bool Dialog = false);
 
     /// <summary>The printers in the settings file the setup scenes import (a P2S, an X1C and an A1).</summary>
     private static readonly (string Serial, string Host, string Code)[] SlicerPrinters =
@@ -138,6 +138,8 @@ public static class Snapshot
         new("setup-slicer", ["--demo", "unconfigured"], AppPage.Printer, Slicer: true),
         new("setup-picked", ["--demo", "unconfigured"], AppPage.Printer, Slicer: true, Candidate: SlicerPrinters[0].Serial),
         new("add-printer", ["--demo", "printing", "--fleet"], AppPage.Printer, AddPrinter: true),
+        // A dialog inside the window: "Forget …?" over the dimmed Printer page.
+        new("dialog", ["--demo", "printing"], AppPage.Printer, Dialog: true),
         new("widgets-single", ["--demo", "paused"], AppPage.Widgets, Widgets: true),
         // One printer: the events (below the fold with the fleet's capabilities), without the printer's name on each.
         new("activity-single", ["--demo", "paused"], AppPage.Activity, Activity: true),
@@ -219,6 +221,12 @@ public static class Snapshot
                 view.AddPrinter(new DiscoveredPrinter { Serial = picked.Serial, Host = picked.Host, Name = picked.Serial, ModelCode = "" });
             else if (scene.AddPrinter) view.AddPrinter(null);
             else view.Show(scene.Page);
+            if (scene.Dialog && store.Current is { } shown)
+            {
+                var (buttons, _) = Dialogs.ConfirmButtons(Loc.T("Forget"), Loc.T("Cancel"), _ => { });
+                view.BeginDialog(Dialogs.Box(Loc.F("Forget %@?", shown.Config.Name),
+                    Loc.T("BambuMaster disconnects and removes the access code from Credential Manager. Print history stays."), buttons));
+            }
             Pump(TimeSpan.FromMilliseconds(200), () => false);
             view.Refresh();
             double width = scene.FourAms ? 1920 : 1100, height = scene.FourAms ? 1032 : 720;
