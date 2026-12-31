@@ -471,7 +471,7 @@ internal sealed class ActivityPage(WindowContext ctx) : Page(ctx)
         if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true) return;
         try
         {
-            System.IO.File.WriteAllBytes(dialog.FileName, Store.ExportActivityJson(AppVersion.Marketing));
+            System.IO.File.WriteAllBytes(dialog.FileName, Store.ExportActivityJson(AppVersion.Number));
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
         {

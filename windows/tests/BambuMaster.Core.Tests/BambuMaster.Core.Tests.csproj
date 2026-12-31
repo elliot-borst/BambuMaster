@@ -18,7 +18,7 @@
     <Compile Remove="Windows/**/*.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Where the tests find shared/ (fixtures, HMS, certificates) and VERSION. -->
+    <!-- Where the tests find shared/ (fixtures, HMS, certificates). -->
     <AssemblyMetadata Include="RepoRoot" Value="$(RepoRoot)" />
   </ItemGroup>
   <ItemGroup>

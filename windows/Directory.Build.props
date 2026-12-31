@@ -18,15 +18,11 @@
     <SharedDir>$([MSBuild]::NormalizeDirectory('$(RepoRoot)', 'shared'))</SharedDir>
   </PropertyGroup>
 
-  <!-- The version is written once, in VERSION; windows/tools/version.sh and version.ps1 read it too. -->
+  <!-- One whole number. build-local.ps1 passes the next one; anything else built is 0. -->
   <PropertyGroup>
-    <MarketingVersion>$([System.IO.File]::ReadAllText('$(RepoRoot)VERSION').Trim())</MarketingVersion>
-    <Version>$(MarketingVersion)</Version>
-    <AssemblyVersion>$(MarketingVersion).0</AssemblyVersion>
-    <FileVersion>$(MarketingVersion).0</FileVersion>
+    <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
+    <Version>$(BuildNumber)</Version>
+    <AssemblyVersion>$(BuildNumber).0.0.0</AssemblyVersion>
+    <FileVersion>$(BuildNumber).0.0.0</FileVersion>
   </PropertyGroup>
-
-  <Target Name="CheckMarketingVersion" BeforeTargets="BeforeBuild">
-    <Error Condition="'$(MarketingVersion)' == ''" Text="No version (X.Y.Z) in VERSION." />
-  </Target>
 </Project>

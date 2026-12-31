@@ -221,7 +221,7 @@ public sealed class WindowView : Border, IDisposable
         mark.Margin = new Thickness(16, 0, 10, 0);
         var grid = Ui.Columns("Auto", "*", "Auto", "Auto", "Auto");
         grid.Children.Add(Ui.At(mark, 0));
-        grid.Children.Add(Ui.At(Ui.Text($"BambuMaster v{AppVersion.Marketing}", 11, null, ThemeKeys.TextSecondary), 1));
+        grid.Children.Add(Ui.At(Ui.Text($"BambuMaster v{AppVersion.Number}", 11, null, ThemeKeys.TextSecondary), 1));
         grid.Children.Add(Ui.At(CaptionButton("\uE921", Loc.T("Minimize"), SystemCommands.MinimizeWindow, out _), 2));
         _maximizeButton = CaptionButton("\uE922", Loc.T("Maximize"), window =>
         {
@@ -254,7 +254,7 @@ public sealed class WindowView : Border, IDisposable
     private Grid Header()
     {
         var name = Ui.Text("BambuMaster", 18, FontWeights.Bold, ThemeKeys.TextLink);
-        var version = Ui.Text($"Version {AppVersion.Marketing}", 11, FontWeights.SemiBold, ThemeKeys.TextSecondary);
+        var version = Ui.Text($"Version {AppVersion.Number}", 11, FontWeights.SemiBold, ThemeKeys.TextSecondary);
         var titles = new StackPanel { Margin = new Thickness(12, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center, Children = { name, version } };
         _nav.Clear();
         _printer = new Region();
