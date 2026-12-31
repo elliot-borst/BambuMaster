@@ -47,7 +47,7 @@ public sealed class CameraWindowView : Grid
         var white = new SolidColorBrush(Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF));
         _status = new TextBlock { Foreground = white, FontSize = 12.5, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         Ui.Tabular(_status);
-        _detail = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(0xA6, 0xFF, 0xFF, 0xFF)), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+        _detail = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(0xA6, 0xFF, 0xFF, 0xFF)), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
         // A toggle, so screen readers say whether it's on.
         _pin = new ChromeToggle
         {

@@ -58,15 +58,15 @@ public static class ThemeKeys
 }
 
 /// <summary>
-/// The type ramp, in DIPs. The original sizes are in the comments. Segoe UI sets smaller than SF Pro at the same
-/// size and Windows' smallest comfortable text is 11–12 px, so the 10–11.5 pt captions grow by about a point.
+/// The type ramp, in DIPs. Segoe UI sets smaller than SF Pro at the same size, and DesignMaster's smallest text is 12,
+/// so the 10–11.5 pt captions grow to 12.
 /// </summary>
 public static class Ramp
 {
     /// <summary>Tertiary labels: "layers", spool amounts.</summary>
-    public const double Micro = 11;
+    public const double Micro = 12;
     /// <summary>Pills, section labels, spool materials, fleet details.</summary>
-    public const double Caption = 11;
+    public const double Caption = 12;
     /// <summary>Header subtitle, tile titles.</summary>
     public const double Footnote = 12;
     /// <summary>Job subtitle, timing, card text.</summary>
