@@ -29,7 +29,7 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
         _signInError.Foreground = Ctx.Ink(Palette.Failed);
         _signInError.Visibility = Visibility.Collapsed;
         _language = new Dropdown(Loc.T("Language"), Ctx.Theme, LanguageEntries);
-        var general = W.Group(Loc.T("General"), "", W.Settings(
+        var general = W.Group(Loc.T("General"), "\uE713", W.Settings(
             W.Setting(Loc.T("Start with Windows"),
                 Loc.T("At sign-in BambuMaster starts in the notification area only. Open it from the Start menu or the tray icon to see this window."),
                 _signIn, more: [_startupNote.Host, _signInError]),
