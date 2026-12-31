@@ -136,7 +136,7 @@ public static class A11yCheck
             using var store = new PrinterStore(new PrinterStore.Services
             {
                 Settings = settings, History = new HistoryStore(null), Secrets = new MemorySecretStore(),
-                Confirmer = new StopConfirmer(() => _panel), Arguments = DemoArgs,
+                Confirmer = new StopConfirmer(() => _panel, () => null), Arguments = DemoArgs,
             });
             store.Start();
             await Until(() => store.Sessions.Count > 1 && store.Sessions.All(s => s.Status is not null), TimeSpan.FromSeconds(10));
@@ -307,7 +307,7 @@ public static class A11yCheck
             }
             await Settle();
 
-            static ConfirmDialog? Dialog() => Application.Current.Windows.OfType<ConfirmDialog>().FirstOrDefault(w => w.IsVisible);
+            static DialogWindow? Dialog() => Application.Current.Windows.OfType<DialogWindow>().FirstOrDefault(w => w.IsVisible);
         }
 
         // MARK: Window

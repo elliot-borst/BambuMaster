@@ -42,6 +42,10 @@ public sealed class WindowView : Border, IDisposable
     private Border _pageHost = null!;
     private Region _printer = null!;
     private AccessibleGroup _layer = null!;
+    private Grid _root = null!;
+    private FrameworkElement _headerBox = null!;
+    /// <summary>The dialog over the header and the page (DesignMaster: black at 50 %), while one is up.</summary>
+    private Border? _dialog;
     private TextBlock _maximize = null!;
     private ChromeButton _maximizeButton = null!;
     private Page? _page;
@@ -198,13 +202,16 @@ public sealed class WindowView : Border, IDisposable
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.Children.Add(Ui.At(TitleBar(), 0, 0));
-        root.Children.Add(Ui.At(new FitBox { Child = Header() }, 0, 1));
+        _headerBox = new FitBox { Child = Header() };
+        root.Children.Add(Ui.At(_headerBox, 0, 1));
         _pageHost = new Border { Margin = new Thickness(24, 0, 24, 24) };
         // A group named after the page, so screen readers say where they are on the way in, and the page's buttons
         // aren't mistaken for the menu's (the printer picker and an All Printers card share the printer's name).
         _layer = new AccessibleGroup { Child = _pageHost };
         root.Children.Add(Ui.At(_layer, 0, 2));
-        Child = root;
+        Child = _root = root;
+        // A theme change rebuilds the view under an open dialog: it moves to the new one.
+        if (_dialog is not null) AttachDialog();
     }
 
     /// <summary>The app's icon at <paramref name="size"/>; the printer glyph only without the file.</summary>
@@ -455,13 +462,44 @@ public sealed class WindowView : Border, IDisposable
         }
     }
 
+    // MARK: Dialogs
+
+    /// <summary>Puts <paramref name="box"/> over the header and the page, dimmed, and disables what's under it; false when a
+    /// dialog is already up (the caller then opens its own window).</summary>
+    internal bool BeginDialog(FrameworkElement box)
+    {
+        if (_dialog is not null) return false;
+        _dialog = new Border { Background = new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)), Child = box };
+        AttachDialog();
+        return true;
+    }
+
+    internal void EndDialog()
+    {
+        if (_dialog is null) return;
+        _root.Children.Remove(_dialog);
+        _dialog.Child = null;
+        _dialog = null;
+        _headerBox.IsEnabled = _layer.IsEnabled = true;
+    }
+
+    private void AttachDialog()
+    {
+        (_dialog!.Parent as System.Windows.Controls.Panel)?.Children.Remove(_dialog);
+        Grid.SetRow(_dialog, 1);
+        Grid.SetRowSpan(_dialog, 2);
+        _root.Children.Add(_dialog);
+        _headerBox.IsEnabled = _layer.IsEnabled = false;
+    }
+
     // MARK: Keyboard
 
     /// <summary>The menu shortcuts with Ctrl: pages (Ctrl+0…9), Settings (Ctrl+,), Refresh (Ctrl+R), the chamber
     /// light (Ctrl+L), the camera (Ctrl+K), and Ctrl+W to close.</summary>
     public bool HandleShortcut(Key key, ModifierKeys modifiers)
     {
-        if (modifiers != ModifierKeys.Control) return false;
+        // Nothing moves under a dialog.
+        if (modifiers != ModifierKeys.Control || _dialog is not null) return false;
         var digit = key switch
         {
             >= Key.D0 and <= Key.D9 => (char)('0' + (key - Key.D0)),

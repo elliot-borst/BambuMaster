@@ -159,7 +159,8 @@ public static class ThemeResources
     {
         const string xaml = """
             <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:t="clr-namespace:BambuMaster.Theme;assembly=BambuMaster" TargetType="Slider">
               <Setter Property="MinHeight" Value="24" />
               <Setter Property="Template">
                 <Setter.Value>
@@ -169,25 +170,25 @@ public static class ThemeResources
                               Background="{DynamicResource Bb.Card.Stroke}" IsHitTestVisible="False" />
                       <Track x:Name="PART_Track" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
                         <Track.DecreaseRepeatButton>
-                          <RepeatButton Focusable="False" IsTabStop="False">
-                            <RepeatButton.Template>
+                          <t:TrackFill Focusable="False" IsTabStop="False">
+                            <t:TrackFill.Template>
                               <ControlTemplate TargetType="RepeatButton">
                                 <Grid Background="Transparent">
                                   <Border Height="6" Margin="10,0,0,0" CornerRadius="3" VerticalAlignment="Center"
                                           Background="{DynamicResource Bb.Accent.Fill}" />
                                 </Grid>
                               </ControlTemplate>
-                            </RepeatButton.Template>
-                          </RepeatButton>
+                            </t:TrackFill.Template>
+                          </t:TrackFill>
                         </Track.DecreaseRepeatButton>
                         <Track.IncreaseRepeatButton>
-                          <RepeatButton Focusable="False" IsTabStop="False">
-                            <RepeatButton.Template>
+                          <t:TrackFill Focusable="False" IsTabStop="False">
+                            <t:TrackFill.Template>
                               <ControlTemplate TargetType="RepeatButton">
                                 <Grid Background="Transparent" />
                               </ControlTemplate>
-                            </RepeatButton.Template>
-                          </RepeatButton>
+                            </t:TrackFill.Template>
+                          </t:TrackFill>
                         </Track.IncreaseRepeatButton>
                         <Track.Thumb>
                           <Thumb Width="20" Height="20" Focusable="False">
