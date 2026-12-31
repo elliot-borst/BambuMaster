@@ -1,0 +1,61 @@
+name: Release check
+
+# Installs a draft release's signed setup on a clean Windows machine and runs the check every installed copy runs on an
+# update. Publish the draft only after this passes. Start it by hand on main with the release's tag.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The draft release's tag, such as v12
+        required: true
+
+permissions:
+  contents: write # reading a draft release needs it; nothing here writes
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: windows/global.json
+      - name: Download the draft's setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:TAG -notmatch '^v\d+$') { throw "Not a release tag: $env:TAG" }
+          $name = "BambuMaster-$($env:TAG.TrimStart('v'))-windows-x64.exe"
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern $name --dir draft
+          if ($LASTEXITCODE -ne 0) { throw 'download failed' }
+          "SETUP=$(Join-Path $PWD "draft\$name")" >> $env:GITHUB_ENV
+      - name: Install it and check every signature
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $p = Start-Process $env:SETUP -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
+          $env:BAMBUMASTER_SIGNED_SETUP = $env:SETUP
+          $env:BAMBUMASTER_SIGNED_TAG = $env:TAG
+          $env:BAMBUMASTER_SIGNED_APP = "$env:LOCALAPPDATA\Programs\BambuMaster"
+          Push-Location windows
+          dotnet build tests/BambuMaster.Core.Tests -v q
+          if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+          $out = & tests\BambuMaster.Core.Tests\bin\Debug\net10.0-windows10.0.19041.0\BambuMaster.Core.Tests.exe -noColor -method '*.ASignedReleasePasses' 2>&1 | Out-String
+          $out
+          # a skipped or missing test is not a pass
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch 'Total: 1,' -or $out -notmatch 'Skipped: 0') { throw 'The signature check did not pass' }
+      - name: Install over it, snapshot and uninstall
+        shell: pwsh
+        run: windows/installer/smoke.ps1 -Installer $env:SETUP -Out build/install-smoke

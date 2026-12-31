@@ -56,4 +56,6 @@ More detail: [docs/windows.md](docs/windows.md).
 
 ## GitHub
 
-There is no CI: test on the PC.
+No CI runs the tests on every change: test on the PC. Two workflows are for releases, started by hand on main:
+`release-build.yml` builds and tests the install image unsigned, and `release-check.yml` installs a draft release's signed
+setup and runs the updater's own check on it. See Releases in [docs/windows.md](docs/windows.md).

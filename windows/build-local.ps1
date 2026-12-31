@@ -6,7 +6,11 @@
 # (windows/ffmpeg/build.sh makes them on Linux; they only change when windows/ffmpeg does).
 # Every build gets the next whole number: one above the last build here (build\number.txt) and the installed app.
 # The result: build\installer\BambuMaster-<version>-windows-x64.exe
-param([switch] $SkipTests, [switch] $Unsigned)
+#   pwsh windows/build-local.ps1 -NoInstaller -Version <n>
+# builds and tests that version unsigned and stops before the installer, leaving the install image in build\windows\win-x64:
+# .github/workflows/release-build.yml runs it on GitHub's Windows machine, and the image is then signed and packed elsewhere.
+param([switch] $SkipTests, [switch] $Unsigned, [switch] $NoInstaller, [int] $Version)
+if ($NoInstaller) { $Unsigned = $true }
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path $PSScriptRoot
@@ -24,7 +28,7 @@ $own = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
 $dotnet = if (Test-Path $own) { $env:DOTNET_ROOT = Split-Path $own; $own } else { 'dotnet' }
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
   Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $iscc) { throw 'Inno Setup 6 is not installed' }
+if (-not $iscc -and -not $NoInstaller) { throw 'Inno Setup 6 is not installed' }
 if (-not $Unsigned) {
   $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
     Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
@@ -43,7 +47,7 @@ foreach ($dll in ((Get-Content "$PSScriptRoot\ffmpeg\version.txt") -match '^dlls
 $counter = Join-Path $repo 'build\number.txt'
 $installed = Get-Item "$env:LOCALAPPDATA\Programs\BambuMaster\BambuMaster.exe" -ErrorAction SilentlyContinue
 $last = (Test-Path $counter) ? [int](Get-Content $counter) : 0
-$version = 1 + [math]::Max($last, $installed ? $installed.VersionInfo.FileMajorPart : 0)
+if (-not $Version) { $Version = 1 + [math]::Max($last, $installed ? $installed.VersionInfo.FileMajorPart : 0) }
 "== Version $version"
 
 Push-Location $PSScriptRoot   # global.json is here
@@ -81,6 +85,8 @@ try {
   }
   Copy-Item -Recurse $rainmeter (Join-Path $image 'Rainmeter')
   & .\installer\notices.ps1 -App $image
+
+  if ($NoInstaller) { "$image (version $version, unsigned, no installer)"; return }
 
   $isccSign = @()
   if (-not $Unsigned) {

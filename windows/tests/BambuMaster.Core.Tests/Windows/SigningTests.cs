@@ -57,4 +57,21 @@ public class SigningTests
         }
         finally { File.Delete(path); }
     }
+
+    /// <summary>The updater's own check on a real release: BAMBUMASTER_SIGNED_SETUP is its setup, BAMBUMASTER_SIGNED_TAG its
+    /// tag, and BAMBUMASTER_SIGNED_APP the folder it installed to (.github/workflows/release-check.yml).</summary>
+    [Fact]
+    public void ASignedReleasePasses()
+    {
+        var setup = Environment.GetEnvironmentVariable("BAMBUMASTER_SIGNED_SETUP");
+        Assert.SkipWhen(string.IsNullOrEmpty(setup), "Set BAMBUMASTER_SIGNED_SETUP, _TAG and _APP to check a release");
+        var number = int.Parse(Environment.GetEnvironmentVariable("BAMBUMASTER_SIGNED_TAG")!.TrimStart('v'));
+        Assert.True(AppUpdater.Verify(setup!, [number], [number - 1], out var reason, out _), reason);
+
+        var app = Environment.GetEnvironmentVariable("BAMBUMASTER_SIGNED_APP")!;
+        foreach (var name in new[] { "BambuMaster.exe", "BambuMaster.dll", "BambuMaster.Core.dll", "unins000.exe" })
+        {
+            Assert.True(Signing.VerifyOwnerSigned(Path.Combine(app, name), out reason, out _), $"{name}: {reason}");
+        }
+    }
 }

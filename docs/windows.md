@@ -105,6 +105,17 @@ What it does:
   Credential Manager entries always stay.
 - **Signing**: `build-local.ps1` signs the app, the installer and its uninstaller.
 
+## Releases
+
+A release can be built away from the machine that signs it:
+
+1. Run `release-build.yml` on main. It builds and tests on a clean Windows machine and leaves the install image, unsigned,
+   as the artifact `unsigned` for 14 days. Its version is one above the newest release.
+2. Sign `BambuMaster.exe`, `BambuMaster.dll` and `BambuMaster.Core.dll` in it, and pack it with
+   `windows/installer/BambuMaster.iss` from the same commit, with Inno signing the installer and its uninstaller.
+3. Make a draft release `v<number>` with the installer, and run `release-check.yml` with that tag.
+4. Publish the draft only after the check passes.
+
 `BambuMaster.exe --a11y-check <dir>` (`A11yCheck.cs`) opens the panel, its menus, the stop confirmation
 and every page of the window over the demo fleet, and fails on a control without a name, a glyph or meaningless
 name, two same-named controls in one named group, an unnamed picture, a control Tab never reaches (or a Tab stop
@@ -117,4 +128,4 @@ and Tab order; `a11y-problems.txt`).
 
 One whole number, one higher with every `windows/build-local.ps1` build: the script takes the higher of the last build
 (`build\number.txt` on the PC) and the installed app, adds 1, and keeps the last three installers. Nothing to edit by hand.
-Other builds, such as the tests, are version 0.
+`release-build.yml` takes the newest release's number plus 1. Other builds, such as the tests, are version 0.
