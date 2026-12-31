@@ -16,7 +16,7 @@ $userData = Join-Path $env:APPDATA 'BambuMaster'
 # 1. Install.
 $setup = Start-Process $Installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$(Join-Path $Out 'install.log')" -Wait -PassThru
 if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
-$expected = 'BambuMaster.exe', 'AppIcon.png', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'unins000.exe',
+$expected = 'BambuMaster.exe', 'AppIcon.png', 'LICENSE.txt', 'LICENSE-BambuBar.txt', 'THIRD-PARTY-NOTICES.txt', 'unins000.exe',
   'Assets\Localizable.xcstrings', 'ffmpeg\avcodec-63.dll', 'ffmpeg\LICENSE.txt', 'ffmpeg\SOURCE.txt',
   'Rainmeter\Rainmeter.exe', 'Rainmeter\Rainmeter.dll', 'Rainmeter\Languages\1033.rmlang',
   'Skins\version.txt', 'Skins\BambuMaster\Small\Small.ini', 'Skins\BambuMaster\@Resources\Scripts\widget.lua'

@@ -71,7 +71,7 @@ The app only runs on Windows.
 
 | In the image | From |
 | --- | --- |
-| `BambuMaster.exe`, the .NET runtime, `Assets\`, `AppIcon.png`, `LICENSE.txt`, `Skins\BambuMaster\`, `Skins\version.txt` | `dotnet publish` (the csproj adds the skins from `rainmeter/Skins/BambuMaster`, their version file = app version + a hash of the skin files, and the license) |
+| `BambuMaster.exe`, the .NET runtime, `Assets\`, `AppIcon.png`, `LICENSE.txt`, `LICENSE-BambuBar.txt`, `Skins\BambuMaster\`, `Skins\version.txt` | `dotnet publish` (the csproj adds the skins from `rainmeter/Skins/BambuMaster`, their version file = app version + a hash of the skin files, and the license) |
 | `ffmpeg\` | `windows/ffmpeg/build.sh` (above) |
 | `Rainmeter\` | `rainmeter/ci/payload.ps1`: the installer pinned in `rainmeter/version.txt`, SHA-256 checked, installed portably, trimmed to `Rainmeter.exe`, `Rainmeter.dll` and `Languages\1033.rmlang` (the skins use only built-in measures). x64 only: the ARM64 installer carries it too (emulated) |
 | `THIRD-PARTY-NOTICES.txt` | `windows/installer/notices.ps1`: Rainmeter (GPL-2.0 + where its source is), FFmpeg (`LICENSE.txt` + `SOURCE.txt`), Nunito (OFL), Fluent icons (MIT), and every package and runtime pack in `BambuMaster.deps.json`, with the license files from the restored packages (`windows/installer/licenses/` for the ones that ship none) |

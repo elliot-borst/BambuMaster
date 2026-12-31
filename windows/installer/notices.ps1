@@ -34,7 +34,8 @@ function Read-Pin([string] $path) {
 }
 
 [void]$text.AppendLine('BambuMaster for Windows: third-party notices').AppendLine()
-[void]$text.AppendLine('BambuMaster itself is MIT-licensed (LICENSE.txt). It ships the following software by others, each under its')
+[void]$text.AppendLine('BambuMaster itself is licensed under the GPL-3.0 (LICENSE.txt). It is based on Bambu Bar by NINA LABS, LLC, under the')
+[void]$text.AppendLine('MIT licence in LICENSE-BambuBar.txt. It ships the following software by others, each under its')
 [void]$text.AppendLine('own license, reproduced below.').AppendLine().AppendLine()
 
 # Rainmeter: GPL-2.0, unmodified. licenses/GPL-2.0.txt is the LICENSE file of its repository at the

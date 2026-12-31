@@ -1,15 +1,18 @@
 # BambuMaster
 
-The owner's private tray monitor and desktop widgets for their Bambu Lab H2C with 4x AMS 2 Pro, over LAN: `windows/` (C#,
+The owner's tray monitor and desktop widgets for their Bambu Lab H2C with 4x AMS 2 Pro, over LAN: `windows/` (C#,
 WPF), `rainmeter/` (the widgets) and `shared/` (printer data, texts, fixtures).
 
 ## Rules
 
-- Personal use only: the repo stays private, with no releases and no distribution. "Bambu" is Bambu Lab's trademark: rename
-  before ever making it public.
-- The project stands on its own (owner, 2026-12-30): name only BambuMaster in code, texts, docs and commits. `LICENSE` is the
-  one exception: its copyright notice is a condition of the licence, so it stays in the repo and the install folder.
-- The app has no About page, support links, licence box or updater.
+- Public, keeps the name BambuMaster, and ships signed GitHub releases that installed copies update to (owner,
+  2026-12-31). It is unofficial: say it isn't affiliated with Bambu Lab wherever it is presented. Licence: GPL-3.0
+  (`LICENSE`).
+- The project stands on its own (owner, 2026-12-30): name only BambuMaster in code, texts, docs and commits. Two
+  exceptions: `LICENSE-BambuBar.txt`, the MIT licence of Bambu Bar by NINA LABS that BambuMaster started from (its
+  copyright notice is a condition of that licence, so it stays complete in the repo and the install folder), and the one
+  credit line for it in the README.
+- The app has no About page, support links or licence box.
 - The owner lets agents build and install new versions right away, without asking, and wants them signed with their Certum
   certificate through SimplySign (2026-12-30). For this repo that overrides the global "public projects only" signing rule.
   "Release" means installing on their PC.
