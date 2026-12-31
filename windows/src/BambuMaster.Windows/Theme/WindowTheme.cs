@@ -108,7 +108,7 @@ public static class WindowTheme
         Put(WindowKeys.OffFill, s.Inset);
         Put(WindowKeys.SwitchOff, s.StrongLine);
         d[WindowKeys.SwitchStroke] = Brushes.Transparent;
-        Put(WindowKeys.SwitchKnob, dark ? s.Text : 0xFFFFFFu);
+        Put(WindowKeys.SwitchKnob, 0xFFFFFFu);
     }
 
     /// <summary>Lighter by <paramref name="lift"/>: the text on it is dark, so it only gets easier to read.</summary>

@@ -84,7 +84,7 @@ internal sealed class SetupPage(WindowContext ctx, DiscoveredPrinter? candidate)
 
         if (!Adding)
         {
-            var signIn = W.Switch(Loc.T("Open at sign-in"), _openAtSignIn, on => _openAtSignIn = on);
+            var signIn = W.Switch(Loc.T("Start with Windows"), _openAtSignIn, on => _openAtSignIn = on);
             var note = W.Note(Loc.T("At sign-in BambuMaster starts in the notification area only. Open it from the Start menu or the tray icon to see this window."));
             entry.Children.Add(W.Card(new Stack { Spacing = 4, Children = { signIn, note } }, 14));
         }

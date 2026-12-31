@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
@@ -161,6 +162,93 @@ internal static class W
     }
 
     public static Grid Switch(string title, bool on, Action<bool> changed) => Switch(title, on, changed, out _);
+
+    /// <summary>A Settings row (DesignMaster): the label at 14 with its note under it at 12, and the control at the right
+    /// edge, or under the label when it needs the width. <paramref name="more"/> goes under the note (a warning, an error).</summary>
+    public static Grid Setting(string title, string? note, UIElement? control, bool controlBelow = false, params UIElement?[] more)
+    {
+        var label = Ui.Text(title, WRamp.Body);
+        label.TextTrimming = TextTrimming.None;
+        label.TextWrapping = TextWrapping.Wrap;
+        var text = new Stack { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { label } };
+        if (note is not null) text.Children.Add(Note(note));
+        var grid = Ui.Columns("*", "Auto");
+        grid.Children.Add(Ui.At(text, 0));
+        if (control is FrameworkElement fe)
+        {
+            fe.VerticalAlignment = VerticalAlignment.Center;
+            if (controlBelow)
+            {
+                fe.Margin = new Thickness(0, 10, 0, 0);
+                fe.HorizontalAlignment = HorizontalAlignment.Left;
+                text.Children.Add(fe);
+            }
+            else
+            {
+                fe.Margin = new Thickness(16, 0, 0, 0);
+                grid.Children.Add(Ui.At(fe, 1));
+            }
+        }
+        foreach (var extra in more)
+        {
+            if (extra is null) continue;
+            if (extra is FrameworkElement e) e.Margin = new Thickness(0, 8, 0, 0);
+            text.Children.Add(extra);
+        }
+        return grid;
+    }
+
+    /// <summary>Settings rows, 12 above and below each, with a 1 px line between them.</summary>
+    public static StackPanel Settings(params UIElement[] rows)
+    {
+        var list = new StackPanel();
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var row = new Border { Child = rows[i], Padding = new Thickness(0, 12, 0, 12), BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0) };
+            row.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.Divider);
+            list.Children.Add(row);
+        }
+        return list;
+    }
+
+    /// <summary>A choice of a few, side by side in a header bar (38 high, tabs 32): the picked one carries the gradient.</summary>
+    public static Border Choice<T>(string name, IReadOnlyList<(T Value, string Title)> options, Func<T> current, Action<T> pick)
+    {
+        var list = new StackPanel { Orientation = Orientation.Horizontal };
+        KeyboardNavigation.SetDirectionalNavigation(list, KeyboardNavigationMode.Contained);
+        var buttons = new List<(ChromeButton Button, TextBlock Label, T Value)>();
+        void Paint()
+        {
+            var picked = current();
+            foreach (var (button, label, value) in buttons)
+            {
+                var on = EqualityComparer<T>.Default.Equals(value, picked);
+                button.Selected = on;
+                label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+                label.SetResourceReference(TextBlock.ForegroundProperty, on ? ThemeKeys.TextOnAccent : ThemeKeys.TextSecondary);
+                button.Look = on
+                    ? new ButtonLook(ThemeKeys.AccentFill, ThemeKeys.AccentFill, ThemeKeys.AccentPressed)
+                    : new ButtonLook(null, WindowKeys.NavHover, WindowKeys.NavPressed);
+            }
+        }
+        foreach (var (value, title) in options)
+        {
+            var label = Ui.Text(title, 13);
+            var button = new ChromeButton
+            {
+                Content = label, Height = 32, CornerRadius = new CornerRadius(9), Padding = new Thickness(14, 0, 14, 1),
+                Margin = new Thickness(1, 0, 1, 0), Role = AutomationControlType.ListItem,
+            };
+            AutomationProperties.SetName(button, title);
+            button.Click += (_, _) => { pick(value); Paint(); };
+            buttons.Add((button, label, value));
+            list.Children.Add(button);
+        }
+        Paint();
+        var bar = WindowView.HeaderPill(Ui.Group(list, name), new Thickness(2));
+        bar.HorizontalAlignment = HorizontalAlignment.Left;
+        return bar;
+    }
 
     /// <summary>A secondary note under a setting. <c>**bold**</c> as in the catalog keys.</summary>
     public static TextBlock Note(string text, string brushKey = ThemeKeys.TextSecondary, double size = WRamp.Note)

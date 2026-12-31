@@ -74,7 +74,7 @@ internal sealed class ToastSection : PanelSection
     }
 }
 
-/// <summary>Open BambuMaster (Ctrl+O) and Quit (Ctrl+Q); the window handles the shortcuts.</summary>
+/// <summary>Open BambuMaster (Ctrl+O) and Exit (Ctrl+Q); the window handles the shortcuts.</summary>
 internal sealed class FooterSection : PanelSection, IDisposable
 {
     private readonly Grid _root;
@@ -103,8 +103,8 @@ internal sealed class FooterSection : PanelSection, IDisposable
         AutomationProperties.SetName(open, Loc.T("Open BambuMaster"));
         AutomationProperties.SetAcceleratorKey(open, "Ctrl+O");
         open.Click += (_, _) => Ctx.Navigate(PanelDestination.Overview, null);
-        var quit = new ChromeButton { Padding = new Thickness(10, 6, 10, 6), Content = Ui.Text(Loc.T("Quit"), Ramp.Control, FontWeights.Medium) };
-        AutomationProperties.SetName(quit, Loc.T("Quit"));
+        var quit = new ChromeButton { Padding = new Thickness(10, 6, 10, 6), Content = Ui.Text(Loc.T("Exit"), Ramp.Control, FontWeights.Medium) };
+        AutomationProperties.SetName(quit, Loc.T("Exit"));
         AutomationProperties.SetAcceleratorKey(quit, "Ctrl+Q");
         quit.Click += (_, _) => Ctx.Quit();
         _root = Ui.Columns("Auto", "*", "Auto");

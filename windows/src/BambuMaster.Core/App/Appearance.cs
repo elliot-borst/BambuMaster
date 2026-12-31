@@ -34,7 +34,7 @@ public static class Appearance
     {
         AppearanceMode.Light => Loc.T("Always Light"),
         AppearanceMode.Dark => Loc.T("Always Dark"),
-        _ => Loc.T("Match System"),
+        _ => Loc.T("Follow Windows"),
     };
 
     /// <summary>The app's one accent (DESIGN.md): the blue between the gradient's cyan and violet, bright on dark and deep

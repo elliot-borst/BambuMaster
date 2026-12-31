@@ -150,9 +150,9 @@ public sealed partial class TrayIcon : IDisposable
         items.Add(new Forms.ToolStripSeparator());
         if (_store.IsConfigured) items.Add(Item(Loc.T("Refresh"), _store.Refresh));
         items.Add(Item(Loc.T("Widgets"), () => OpenPage?.Invoke(AppPage.Widgets)));
-        items.Add(Item(Loc.T("Settings…"), () => OpenPage?.Invoke(AppPage.Settings)));
+        items.Add(Item(Loc.T("Settings"), () => OpenPage?.Invoke(AppPage.Settings)));
         items.Add(new Forms.ToolStripSeparator());
-        items.Add(Item(Loc.T("Quit"), () => Quit?.Invoke()));
+        items.Add(Item(Loc.T("Exit"), () => Quit?.Invoke()));
         MenuRenderer.Dress(items, dark);
     }
 
