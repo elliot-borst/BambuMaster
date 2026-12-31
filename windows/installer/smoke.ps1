@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $app = Join-Path $env:LOCALAPPDATA 'Programs\BambuMaster'
 $classes = 'HKCU:\Software\Classes'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{4EE34AFD-22B6-4447-84F3-ED113FD0A4F1}_is1'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6DC3FB8B-8F27-48A5-B329-DBF89C8FDD6F}_is1'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'BambuMaster.lnk'
 $userData = Join-Path $env:APPDATA 'BambuMaster'
 

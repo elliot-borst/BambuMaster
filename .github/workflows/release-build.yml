@@ -1,0 +1,75 @@
+name: Release build
+
+# Builds and tests a release's install image on a clean Windows machine, unsigned. A signing machine then signs it and
+# packs the installer from the same commit. It takes only a run started by hand on main; a pull request's run is a test.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release-build.yml
+      - windows/build-local.ps1
+      - windows/ffmpeg/**
+      - windows/installer/**
+      - rainmeter/ci/payload.ps1
+      - rainmeter/version.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  # The camera's decoder, from the source and toolchain pinned with their SHA-256 in windows/ffmpeg/version.txt.
+  ffmpeg:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: bash windows/ffmpeg/build.sh "$RUNNER_TEMP/ffmpeg-work" build/ffmpeg win-x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg
+          path: build/ffmpeg/
+          if-no-files-found: error
+          retention-days: 14
+
+  build:
+    needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: windows/global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg
+          path: build/ffmpeg
+      - name: Build and test
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # one above the newest release
+          $latest = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $latest -notmatch '^v(\d+)$') { throw "No newest release to count from: $latest" }
+          windows/build-local.ps1 -NoInstaller -Version (1 + [int]$Matches[1])
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: build/windows/win-x64/
+          if-no-files-found: error
+          retention-days: 14
