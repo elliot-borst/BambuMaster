@@ -1,6 +1,6 @@
 ; BambuMaster for Windows: the installer. Inno Setup 6.3 or later, per user, no admin: installs to
 ; %LOCALAPPDATA%\Programs\BambuMaster. One installer per architecture, built from the install image CI stages in
-; build\windows\<rid>\ (dotnet publish + ffmpeg\ + Rainmeter\ + Skins\ + LICENSE.txt + THIRD-PARTY-NOTICES.txt):
+; build\windows\<rid>\ (dotnet publish + ffmpeg\ + Rainmeter\ + Skins\ + LICENSE.txt + LICENSE-BambuBar.txt + THIRD-PARTY-NOTICES.txt):
 ;
 ;   ISCC /DAppVersion=4 /DArch=x64 /DSourceDir=<repo>\build\windows\win-x64 /DOutputDir=<repo>\build\installer BambuMaster.iss
 ;
