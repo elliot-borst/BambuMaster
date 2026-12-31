@@ -28,6 +28,6 @@
 
   <!-- The day of the build, shown under the name in the header ("Version 123 · 2026-12-31"). -->
   <ItemGroup>
-    <AssemblyMetadata Include="ReleaseDate" Value="$([System.DateTime]::Now.ToString('yyyy-MM-dd'))" />
+    <AssemblyMetadata Include="ReleaseDate" Value="$([System.DateTime]::Now.ToString('yyyy-MM-dd', $([System.Globalization.CultureInfo]::InvariantCulture)))" />
   </ItemGroup>
 </Project>

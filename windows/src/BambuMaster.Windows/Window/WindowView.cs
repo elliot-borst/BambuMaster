@@ -106,6 +106,7 @@ public sealed class WindowView : Border, IDisposable
             _maximize.Text = value ? "\uE923" : "\uE922";
             var name = value ? Loc.T("Restore") : Loc.T("Maximize");
             AutomationProperties.SetName(_maximizeButton, name);
+            Ui.Tip(_maximizeButton, name);
         }
     }
 

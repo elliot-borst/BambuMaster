@@ -214,7 +214,8 @@ internal static class W
     /// <summary>A choice of a few, side by side in a header bar (38 high, tabs 32): the picked one carries the gradient.</summary>
     public static Border Choice<T>(string name, IReadOnlyList<(T Value, string Title)> options, Func<T> current, Action<T> pick)
     {
-        var list = new StackPanel { Orientation = Orientation.Horizontal };
+        var list = new ChoiceList { Orientation = Orientation.Horizontal };
+        AutomationProperties.SetName(list, name);
         KeyboardNavigation.SetDirectionalNavigation(list, KeyboardNavigationMode.Contained);
         var buttons = new List<(ChromeButton Button, TextBlock Label, T Value)>();
         void Paint()
@@ -245,7 +246,7 @@ internal static class W
             list.Children.Add(button);
         }
         Paint();
-        var bar = WindowView.HeaderPill(Ui.Group(list, name), new Thickness(2));
+        var bar = WindowView.HeaderPill(list, new Thickness(2));
         bar.HorizontalAlignment = HorizontalAlignment.Left;
         return bar;
     }
@@ -475,4 +476,10 @@ internal sealed class Dropdown : ChromeButton
             _icon.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
         }
     }
+}
+
+/// <summary>The options of a <see cref="W.Choice{T}"/>: a list to screen readers, so they say "1 of 3".</summary>
+internal sealed class ChoiceList : StackPanel
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new GroupPeer(this, AutomationControlType.List);
 }
