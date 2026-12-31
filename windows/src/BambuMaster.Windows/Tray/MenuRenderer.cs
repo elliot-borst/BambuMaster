@@ -26,8 +26,8 @@ internal sealed partial class MenuRenderer : Forms.ToolStripRenderer
     public static void Apply(Forms.ToolStripDropDown menu, bool dark)
     {
         menu.Renderer = new MenuRenderer(dark);
-        var font = new Font("Segoe UI Variable Text", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
-        menu.Font = font.Name == "Segoe UI Variable Text" ? font : new Font("Segoe UI", 9.5f);
+        var font = new Font("Segoe UI Variable Text", 10.5f, FontStyle.Regular, GraphicsUnit.Point);
+        menu.Font = font.Name == "Segoe UI Variable Text" ? font : new Font("Segoe UI", 10.5f);
         menu.Padding = new Forms.Padding(4, 6, 4, 6);
         menu.HandleCreated += (_, _) => Round(menu.Handle);
         if (menu.IsHandleCreated) Round(menu.Handle);

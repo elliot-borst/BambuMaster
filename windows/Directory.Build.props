@@ -25,4 +25,10 @@
     <AssemblyVersion>$(BuildNumber).0.0.0</AssemblyVersion>
     <FileVersion>$(BuildNumber).0.0.0</FileVersion>
   </PropertyGroup>
+
+  <!-- The day of the build, shown under the name in the header ("Version 123 · 2026-12-31"); Gregorian whatever the
+       build machine's culture. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="ReleaseDate" Value="$([System.DateTime]::Now.Year)-$([System.DateTime]::Now.Month.ToString('00'))-$([System.DateTime]::Now.Day.ToString('00'))" />
+  </ItemGroup>
 </Project>

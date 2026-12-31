@@ -10,8 +10,8 @@ using BambuMaster.TrayPanel;
 
 namespace BambuMaster.AppWindow;
 
-/// <summary>The app's preferences: opening at sign-in, the language, the appearance, the camera and
-/// the print controls.</summary>
+/// <summary>The app's preferences (DesignMaster's Settings): General (starting with Windows, the language), Appearance
+/// (the theme), then the camera and the print controls.</summary>
 internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
 {
     private readonly Region _startupNote = new();
@@ -20,38 +20,39 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
     private ToggleSwitch _signIn = null!;
     private TextBlock _signInError = null!;
     private Dropdown _language = null!;
-    private Dropdown _mode = null!;
 
     public override FrameworkElement Build()
     {
-        var general = W.Group(Loc.T("General"), "", out var generalBody);
-        generalBody.Children.Add(W.Switch(Loc.T("Open at sign-in"), OpensAtSignIn(), SetOpensAtSignIn, out _signIn));
-        generalBody.Children.Add(_startupNote.Host);
+        // DesignMaster's Settings: General, Appearance, then the app's own cards, each a list of rows.
+        _signIn = ToggleSwitch.For(Loc.T("Start with Windows"), OpensAtSignIn(), SetOpensAtSignIn);
         _signInError = W.Note("");
         _signInError.Foreground = Ctx.Ink(Palette.Failed);
         _signInError.Visibility = Visibility.Collapsed;
-        generalBody.Children.Add(_signInError);
-        generalBody.Children.Add(W.Note(Loc.T("At sign-in BambuMaster starts in the notification area only. Open it from the Start menu or the tray icon to see this window.")));
-
-        var language = W.Group(Loc.T("Language"), "", out var languageBody);
         _language = new Dropdown(Loc.T("Language"), Ctx.Theme, LanguageEntries);
-        languageBody.Children.Add(W.Row(Loc.T("Language"), _language));
-        languageBody.Children.Add(_languageNote.Host);
+        var general = W.Group(Loc.T("General"), "\uE713", W.Settings(
+            W.Setting(Loc.T("Start with Windows"),
+                Loc.T("At sign-in BambuMaster starts in the notification area only. Open it from the Start menu or the tray icon to see this window."),
+                _signIn, more: [_startupNote.Host, _signInError]),
+            W.Setting(Loc.T("Language"), null, _language, more: [_languageNote.Host])));
 
-        var appearance = AppearanceGroup();
+        var appearance = W.Group(Loc.T("Appearance"), Icons.ColorPalette, W.Settings(
+            W.Setting(Loc.T("Theme"), null, W.Choice(Loc.T("Theme"),
+                Enum.GetValues<AppearanceMode>().Select(mode => (mode, mode.Title())).ToList(),
+                () => AppTheme.Mode, mode => AppTheme.Mode = mode), controlBelow: true)));
 
-        var camera = W.Group(Loc.T("Camera"), Icons.Camera, out var cameraBody);
-        cameraBody.Children.Add(W.Switch(Loc.T("Show the printer camera"), Store.CameraEnabled, on => { Store.CameraEnabled = on; Refresh(); }));
-        cameraBody.Children.Add(W.Note(Loc.T("Turn the camera on for each printer too, in the printer's settings on its Printer page. While it's off, the camera is hidden everywhere: the Printer page, the tray panel and the menus.")));
-        cameraBody.Children.Add(_cameraMore.Host);
+        var camera = W.Group(Loc.T("Camera"), Icons.Camera, new StackPanel { Children = { W.Settings(
+            W.Setting(Loc.T("Show the printer camera"),
+                Loc.T("Turn the camera on for each printer too, in the printer's settings on its Printer page. While it's off, the camera is hidden everywhere: the Printer page, the tray panel and the menus."),
+                ToggleSwitch.For(Loc.T("Show the printer camera"), Store.CameraEnabled, on => { Store.CameraEnabled = on; Refresh(); }))), _cameraMore.Host } });
 
-        var controls = W.Group(Loc.T("Controls"), "\uE7C9", out var controlsBody);
-        controlsBody.Children.Add(W.Switch(Loc.T("Ask before stopping a print"), Store.ConfirmStop, on => Store.ConfirmStop = on));
-        controlsBody.Children.Add(W.Note(Loc.T("Pause, stop and speed changes need **LAN Only** mode with **Developer Mode** on the printer (Settings → Network on its screen). Reading status and the chamber light work in any mode.")));
+        var controls = W.Group(Loc.T("Controls"), "\uE7C9", W.Settings(
+            W.Setting(Loc.T("Ask before stopping a print"),
+                Loc.T("Pause, stop and speed changes need **LAN Only** mode with **Developer Mode** on the printer (Settings → Network on its screen). Reading status and the chamber light work in any mode."),
+                ToggleSwitch.For(Loc.T("Ask before stopping a print"), Store.ConfirmStop, on => Store.ConfirmStop = on))));
 
         var bottom = W.Side((camera, 1), (controls, 1));
         bottom.Margin = new Thickness(0, W.Gap, 0, 0);
-        return W.Rows((W.Side((general, 1), (language, 1), (appearance, 1)), W.Star), (bottom, W.Star));
+        return W.Rows((W.Side((general, 1), (appearance, 1)), W.Star), (bottom, W.Star));
     }
 
     public override void Refresh()
@@ -83,20 +84,23 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
             return row;
         });
 
-        _mode.Text = AppTheme.Mode.Title();
         var cameraOn = Store.CameraEnabled;
-        _cameraMore.Show(cameraOn.ToString(), () => cameraOn
-            ? new Stack
-            {
-                Spacing = 14,
-                Children =
-                {
-                    W.Switch(Loc.T("Keep the camera connected during prints"), Store.CameraStaysOnWhilePrinting, on => Store.CameraStaysOnWhilePrinting = on),
-                    W.Note(Loc.T("The picture shows at once when you open it, but the stream runs for the whole print and uses one of the printer's few camera connections, so Bambu Handy or Bambu Studio may not get the camera meanwhile.")),
-                },
-            }
-            : null);
+        // A second row under the first, with its line, while the camera is on.
+        _cameraMore.Show(cameraOn.ToString(), () => cameraOn ? KeepCameraRow() : null);
 
+    }
+
+    private FrameworkElement KeepCameraRow()
+    {
+        var row = new Border
+        {
+            Padding = new Thickness(0, 12, 0, 12), BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = W.Setting(Loc.T("Keep the camera connected during prints"),
+                Loc.T("The picture shows at once when you open it, but the stream runs for the whole print and uses one of the printer's few camera connections, so Bambu Handy or Bambu Studio may not get the camera meanwhile."),
+                ToggleSwitch.For(Loc.T("Keep the camera connected during prints"), Store.CameraStaysOnWhilePrinting, on => Store.CameraStaysOnWhilePrinting = on)),
+        };
+        row.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.Divider);
+        return row;
     }
 
     // MARK: Open at sign-in
@@ -167,18 +171,6 @@ internal sealed class SettingsPage(WindowContext ctx) : Page(ctx)
     {
         Ctx.Settings.Set(WindowSettings.Language, code);
         Refresh();
-    }
-
-    // MARK: Appearance
-
-    /// <summary>The mode. A change re-themes the panel and this window at once (AppTheme.Changed), this page included.</summary>
-    private AccessibleGroup AppearanceGroup()
-    {
-        var group = W.Group(Loc.T("Appearance"), Icons.ColorPalette, out var body);
-        _mode = new Dropdown(Loc.T("Mode"), Ctx.Theme, () => Enum.GetValues<AppearanceMode>()
-            .Select(mode => new MenuEntry(mode.Title(), () => { AppTheme.Mode = mode; Refresh(); }, mode == AppTheme.Mode)).ToList());
-        body.Children.Add(W.Row(Loc.T("Mode"), _mode));
-        return group;
     }
 }
 

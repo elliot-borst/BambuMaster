@@ -165,14 +165,35 @@ public static class ThemeResources
                 <Setter.Value>
                   <ControlTemplate TargetType="Slider">
                     <Grid Background="Transparent">
-                      <Border Height="4" Margin="8,0" CornerRadius="2" VerticalAlignment="Center"
-                              Background="{DynamicResource Bb.Text.Tertiary}" IsHitTestVisible="False" />
+                      <Border Height="6" Margin="10,0" CornerRadius="3" VerticalAlignment="Center"
+                              Background="{DynamicResource Bb.Card.Stroke}" IsHitTestVisible="False" />
                       <Track x:Name="PART_Track" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+                        <Track.DecreaseRepeatButton>
+                          <RepeatButton Focusable="False" IsTabStop="False">
+                            <RepeatButton.Template>
+                              <ControlTemplate TargetType="RepeatButton">
+                                <Grid Background="Transparent">
+                                  <Border Height="6" Margin="10,0,0,0" CornerRadius="3" VerticalAlignment="Center"
+                                          Background="{DynamicResource Bb.Accent.Fill}" />
+                                </Grid>
+                              </ControlTemplate>
+                            </RepeatButton.Template>
+                          </RepeatButton>
+                        </Track.DecreaseRepeatButton>
+                        <Track.IncreaseRepeatButton>
+                          <RepeatButton Focusable="False" IsTabStop="False">
+                            <RepeatButton.Template>
+                              <ControlTemplate TargetType="RepeatButton">
+                                <Grid Background="Transparent" />
+                              </ControlTemplate>
+                            </RepeatButton.Template>
+                          </RepeatButton>
+                        </Track.IncreaseRepeatButton>
                         <Track.Thumb>
-                          <Thumb Width="16" Height="16" Focusable="False">
+                          <Thumb Width="20" Height="20" Focusable="False">
                             <Thumb.Template>
                               <ControlTemplate TargetType="Thumb">
-                                <Border Background="{DynamicResource Bb.Accent.Fill}" CornerRadius="8" />
+                                <Border Background="White" BorderBrush="{DynamicResource Bb.Control.Stroke}" BorderThickness="1" CornerRadius="10" />
                               </ControlTemplate>
                             </Thumb.Template>
                           </Thumb>

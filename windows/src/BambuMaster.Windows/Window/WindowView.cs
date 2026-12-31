@@ -29,6 +29,8 @@ public sealed class WindowView : Border, IDisposable
 {
     /// <summary>The title bar's height, and the window's drag area.</summary>
     public const double TitleHeight = 34;
+    /// <summary>The header's menu, printer and Settings bars.</summary>
+    public const double HeaderBar = 38;
 
     private readonly PrinterStore _store;
     private readonly AppSettings _settings;
@@ -104,6 +106,7 @@ public sealed class WindowView : Border, IDisposable
             _maximize.Text = value ? "\uE923" : "\uE922";
             var name = value ? Loc.T("Restore") : Loc.T("Maximize");
             AutomationProperties.SetName(_maximizeButton, name);
+            Ui.Tip(_maximizeButton, name);
         }
     }
 
@@ -221,7 +224,7 @@ public sealed class WindowView : Border, IDisposable
         mark.Margin = new Thickness(16, 0, 10, 0);
         var grid = Ui.Columns("Auto", "*", "Auto", "Auto", "Auto");
         grid.Children.Add(Ui.At(mark, 0));
-        grid.Children.Add(Ui.At(Ui.Text($"BambuMaster v{AppVersion.Number}", 11, null, ThemeKeys.TextSecondary), 1));
+        grid.Children.Add(Ui.At(Ui.Text($"BambuMaster v{AppVersion.Number}", 12, null, ThemeKeys.TextSecondary), 1));
         grid.Children.Add(Ui.At(CaptionButton("\uE921", Loc.T("Minimize"), SystemCommands.MinimizeWindow, out _), 2));
         _maximizeButton = CaptionButton("\uE922", Loc.T("Maximize"), window =>
         {
@@ -245,6 +248,7 @@ public sealed class WindowView : Border, IDisposable
             Look = new ButtonLook(null, hover, WindowKeys.NavPressed),
         };
         AutomationProperties.SetName(button, name);
+        Ui.Tip(button, name);
         WindowChrome.SetIsHitTestVisibleInChrome(button, true);
         button.Click += (_, _) => { if (Window.GetWindow(this) is { } window) click(window); };
         return button;
@@ -254,7 +258,8 @@ public sealed class WindowView : Border, IDisposable
     private Grid Header()
     {
         var name = Ui.Text("BambuMaster", 18, FontWeights.Bold, ThemeKeys.TextLink);
-        var version = Ui.Text($"Version {AppVersion.Number}", 11, FontWeights.SemiBold, ThemeKeys.TextSecondary);
+        // "Version 123 · 2026-12-31": the release and the day it was built.
+        var version = Ui.Text(AppVersion.Date is { } date ? $"Version {AppVersion.Number} · {date}" : $"Version {AppVersion.Number}", 12, null, ThemeKeys.TextTertiary);
         var titles = new StackPanel { Margin = new Thickness(12, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center, Children = { name, version } };
         _nav.Clear();
         _printer = new Region();
@@ -282,13 +287,13 @@ public sealed class WindowView : Border, IDisposable
             _nav[page] = item;
             list.Children.Add(item);
         }
-        return HeaderPill(list, new Thickness(3));
+        return HeaderPill(list, new Thickness(2));
     }
 
-    /// <summary>The rounded bar the header's parts sit in.</summary>
+    /// <summary>The rounded bar the header's parts sit in: 38 high, its tabs 32.</summary>
     internal static Border HeaderPill(UIElement child, Thickness padding)
     {
-        var pill = new Border { Child = child, Height = 40, CornerRadius = Metrics.Tile, Padding = padding, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        var pill = new Border { Child = child, Height = HeaderBar, CornerRadius = Metrics.Tile, Padding = padding, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
         Ui.Tint(pill, null);
         return pill;
     }
@@ -579,7 +584,7 @@ internal sealed class PrinterPicker : ChromeButton
         Content = line;
         Look = ButtonLook.Card;
         CornerRadius = Metrics.Tile;
-        Height = 40;
+        Height = WindowView.HeaderBar;
         Padding = new Thickness(14, 0, 14, 0);
         Expanded = false;
         AutomationProperties.SetName(this, current.Config.Name);

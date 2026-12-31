@@ -7,6 +7,10 @@ public static class AppVersion
 {
     public static string Number { get; } = Read();
 
+    /// <summary>The day the build was made ("2026-12-31", from the ReleaseDate assembly metadata), or null.</summary>
+    public static string? Date { get; } = typeof(AppVersion).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "ReleaseDate")?.Value;
+
     private static string Read()
     {
         var informational = typeof(AppVersion).Assembly

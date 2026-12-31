@@ -12,6 +12,13 @@ two differ.
 - Filament weights are whole grams (`790g`, `1000g`), without "about" signs or kilograms. An amount nobody knows is `—`.
 - The header shows the printer's name and state.
 
+## Settings
+
+- **No "Start hidden":** with "Start with Windows" on, BambuMaster always starts in the notification area at sign-in.
+- **No Updates card** until BambuMaster updates itself (#44).
+- **The Theme bar says "Always Light" and "Always Dark",** not "Light" and "Dark": the shared catalog (`shared/Localizable.xcstrings`)
+  already uses "Light" for the chamber light, and one key can't mean both.
+
 ## In the code
 
 | What | Where (`windows/src/BambuMaster.Windows`) |
