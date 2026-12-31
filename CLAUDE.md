@@ -24,6 +24,7 @@ Settings are in `%APPDATA%\BambuMaster`; logs, crash reports and widgets in `%LO
 There is no .NET on claudecode, so push the branch and build over `ssh astralhorizon` in `C:\GitHub\BambuMaster`:
 
     pwsh windows\build-local.ps1              # tests, sign, then build\installer\BambuMaster-<version>-windows-x64.exe
+                                              # the version is a whole number; the script raises it every build
     <installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART    # from the desktop session (below): it restarts the app
 
 - Signing needs SimplySign Desktop logged in on the PC (the owner's phone code); then it works over SSH too.

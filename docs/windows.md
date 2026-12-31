@@ -13,7 +13,7 @@ It needs Windows 10 1903 or later, or Windows 11, on x64 or ARM64.
 | `windows/tests/BambuMaster.Integration.Tests` | Tests against the Docker simulators in `shared/scripts/integration`; they skip without them |
 | `windows/ffmpeg` | `build.sh` builds the minimal FFmpeg the camera decodes with; `version.txt` pins its source, toolchain (SHA-256) and configure flags |
 | `windows/installer` | `BambuMaster.iss` (Inno Setup), `notices.ps1` (THIRD-PARTY-NOTICES.txt), `smoke.ps1` (install test), `licenses/`, `art/` (the wizard's pictures and `make-art.py`, which draws them) |
-| `windows/tools` | `version.sh`/`version.ps1` (the shared version), `integration-test.sh`, `BambuMaster.Cli` (Core's commands on any platform), `windows-strings.txt` (Windows texts waiting for translation) |
+| `windows/tools` | `integration-test.sh`, `BambuMaster.Cli` (Core's commands on any platform), `windows-strings.txt` (Windows texts waiting for translation) |
 | `shared/` | Printer art and models, HMS texts, certificates, filament names, `Localizable.xcstrings`, fixtures, simulators |
 
 ## Build and test
@@ -79,7 +79,7 @@ The app only runs on Windows.
 ```powershell
 pwsh rainmeter/ci/payload.ps1 -Out build/windows/win-x64/Rainmeter -SourceDir build/release   # + rainmeter-<ver>-source.zip
 pwsh windows/installer/notices.ps1 -App build/windows/win-x64
-ISCC /DAppVersion=$(pwsh windows/tools/version.ps1) /DArch=x64 /DSourceDir=$PWD\build\windows\win-x64 /DOutputDir=$PWD\build\installer windows\installer\BambuMaster.iss
+ISCC /DAppVersion=<number> /DArch=x64 /DSourceDir=$PWD\build\windows\win-x64 /DOutputDir=$PWD\build\installer windows\installer\BambuMaster.iss
 ```
 
 The wizard's pictures are committed BMPs, one per Windows scale: the welcome and finish pages show the printer at work on
@@ -115,4 +115,6 @@ and Tab order; `a11y-problems.txt`).
 
 ## Version
 
-`VERSION` is the only place the version is written: `Directory.Build.props`, `tools/version.ps1` and `tools/version.sh` read it.
+One whole number, one higher with every `windows/build-local.ps1` build: the script takes the higher of the last build
+(`build\number.txt` on the PC) and the installed app, adds 1, and keeps the last three installers. Nothing to edit by hand.
+Other builds, such as the tests, are version 0.

@@ -4,6 +4,7 @@
 # test builds that aren't installed).
 # Needs the .NET 10 SDK (%USERPROFILE%\.dotnet or on PATH), Inno Setup 6, and FFmpeg's DLLs in build\ffmpeg\win-x64
 # (windows/ffmpeg/build.sh makes them on Linux; they only change when windows/ffmpeg does).
+# Every build gets the next whole number: one above the last build here (build\number.txt) and the installed app.
 # The result: build\installer\BambuMaster-<version>-windows-x64.exe
 param([switch] $SkipTests, [switch] $Unsigned)
 $ErrorActionPreference = 'Stop'
@@ -39,6 +40,12 @@ foreach ($dll in ((Get-Content "$PSScriptRoot\ffmpeg\version.txt") -match '^dlls
   if (-not (Test-Path (Join-Path $ffmpeg $dll))) { throw "$ffmpeg has no ${dll}: run windows/ffmpeg/build.sh on Linux and copy its win-x64 folder there" }
 }
 
+$counter = Join-Path $repo 'build\number.txt'
+$installed = Get-Item "$env:LOCALAPPDATA\Programs\BambuMaster\BambuMaster.exe" -ErrorAction SilentlyContinue
+$last = (Test-Path $counter) ? [int](Get-Content $counter) : 0
+$version = 1 + [math]::Max($last, $installed ? $installed.VersionInfo.FileMajorPart : 0)
+"== Version $version"
+
 Push-Location $PSScriptRoot   # global.json is here
 try {
   if (-not $SkipTests) {
@@ -61,7 +68,7 @@ try {
     if ($results.Count -ne 3 -or ($results | Where-Object Code -ne 0)) { throw 'Tests failed' }
   }
   if (Test-Path $image) { Remove-Item -Recurse -Force $image }
-  Invoke-Checked 'Publish' { & $dotnet publish src/BambuMaster.Windows -c Release -r win-x64 -o $image }
+  Invoke-Checked 'Publish' { & $dotnet publish src/BambuMaster.Windows -c Release -r win-x64 -o $image "-p:BuildNumber=$version" }
 
   '== FFmpeg, Rainmeter, notices'
   Copy-Item -Recurse $ffmpeg (Join-Path $image 'ffmpeg')
@@ -83,10 +90,11 @@ try {
     $isccSign = "/Sbambumaster=`$q$signtool`$q $($sign -join ' ') `$f", '/DSignTool=bambumaster'
   }
 
-  $version = .\tools\version.ps1
   Invoke-Checked 'Installer' { & $iscc /Qp @isccSign "/DAppVersion=$version" /DArch=x64 "/DSourceDir=$image" "/DOutputDir=$repo\build\installer" installer\BambuMaster.iss }
   $setup = Get-Item "$repo\build\installer\BambuMaster-$version-windows-x64.exe"
   if (-not $Unsigned) { Invoke-Checked 'Verify the signatures' { & $signtool verify /pa /tw /q $setup.FullName $own } }
+  Set-Content $counter $version
+  Get-ChildItem "$repo\build\installer\BambuMaster-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 | Remove-Item
   "$($setup.FullName) ($([math]::Round($setup.Length / 1MB, 1)) MB, $($Unsigned ? 'unsigned' : 'signed'))"
 }
 finally { Pop-Location }

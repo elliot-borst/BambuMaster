@@ -2,9 +2,9 @@
 ; %LOCALAPPDATA%\Programs\BambuMaster. One installer per architecture, built from the install image CI stages in
 ; build\windows\<rid>\ (dotnet publish + ffmpeg\ + Rainmeter\ + Skins\ + LICENSE.txt + THIRD-PARTY-NOTICES.txt):
 ;
-;   ISCC /DAppVersion=3.0.0 /DArch=x64 /DSourceDir=<repo>\build\windows\win-x64 /DOutputDir=<repo>\build\installer BambuMaster.iss
+;   ISCC /DAppVersion=4 /DArch=x64 /DSourceDir=<repo>\build\windows\win-x64 /DOutputDir=<repo>\build\installer BambuMaster.iss
 ;
-; AppVersion comes from windows\tools\version.ps1 (VERSION). Arch is x64
+; AppVersion is the build number from windows\build-local.ps1. Arch is x64
 ; or arm64; both carry the x64 Rainmeter, which runs under emulation on ARM64.
 ;
 ; Silent updates: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART. A running BambuMaster from this folder, and the Rainmeter
@@ -20,7 +20,7 @@
 ;   ISCC "/Sbambumaster=signtool sign /fd SHA256 /f <pfx> /p <password> /tr http://timestamp.digicert.com /td SHA256 $f" /DSignTool=bambumaster ...
 
 #ifndef AppVersion
-  #error Pass /DAppVersion=X.Y.Z (windows\tools\version.ps1)
+  #error Pass /DAppVersion=<build number> (windows\build-local.ps1)
 #endif
 #ifndef Arch
   #error Pass /DArch=x64 or /DArch=arm64
@@ -51,7 +51,7 @@ AppName=BambuMaster
 AppVersion={#AppVersion}
 AppVerName=BambuMaster {#AppVersion}
 AppPublisher=Elliot Borst
-VersionInfoVersion={#AppVersion}.0
+VersionInfoVersion={#AppVersion}.0.0.0
 VersionInfoProductName=BambuMaster
 VersionInfoDescription=BambuMaster Setup
 PrivilegesRequired=lowest
