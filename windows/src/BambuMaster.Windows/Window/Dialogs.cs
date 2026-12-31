@@ -114,7 +114,8 @@ internal static class Dialogs
 
         // A window that was never shown can't own a dialog.
         if (owner is { IsLoaded: false }) owner = null;
-        var variant = AppTheme.Current;
+        // Over the tray panel in the panel's own look (always dark, save high contrast); otherwise the app's.
+        var variant = (owner as PanelWindow)?.Variant ?? AppTheme.Current;
         box.Margin = new Thickness(24);
         var dialog = new DialogWindow
         {
