@@ -82,3 +82,10 @@ public static class Announce
     public static void Changed(UIElement element) =>
         UIElementAutomationPeer.CreatePeerForElement(element)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 }
+
+/// <summary>A slider's track on either side of the knob (the left one drawn in the gradient): part of the slider, which
+/// screen readers already read with its value, so it has no automation peer of its own.</summary>
+public sealed class TrackFill : System.Windows.Controls.Primitives.RepeatButton
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => null!;
+}
